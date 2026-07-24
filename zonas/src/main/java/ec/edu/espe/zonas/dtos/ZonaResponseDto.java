@@ -41,6 +41,9 @@ public class ZonaResponseDto {
     @Schema(description = "Capacidad máxima", example = "50")
     private int capacidad;
 
+    @Schema(description = "Porcentaje de ocupación (0-100)", example = "65")
+    private Integer ocupacion;
+
     @JsonIgnoreProperties("zona")
     @Schema(description = "Lista de espacios pertenecientes a la zona")
     private List<Espacio> espacios;

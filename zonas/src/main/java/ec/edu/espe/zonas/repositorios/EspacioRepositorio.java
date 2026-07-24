@@ -29,4 +29,10 @@ public interface EspacioRepositorio extends JpaRepository<Espacio, UUID> {
     @Query(value = "SELECT COUNT(*) FROM espacios WHERE id_zona = :idZona AND estado = 'DISPONIBLE'", nativeQuery = true)
     long contarEspaciosDisponiblesPorZona(@Param("idZona") UUID idZona);
     
+    @Query(value = "SELECT id_zona, COUNT(*) FROM espacios WHERE id_zona IN :ids AND estado = 'OCUPADO' GROUP BY id_zona", nativeQuery = true)
+    List<Object[]> contarOcupadosPorZonas(@Param("ids") List<UUID> ids);
+
+    @Query(value = "SELECT COUNT(*) FROM espacios WHERE id_zona = :idZona AND estado = 'OCUPADO'", nativeQuery = true)
+    long contarOcupadosPorZona(@Param("idZona") UUID idZona);
+    
 }

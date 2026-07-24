@@ -93,9 +93,21 @@ export class VehiculosService {
         throw new ConflictException(`El vehículo con placa ${updateVehiculoDto.placa} ya existe.`);
       }
     }
-    Object.assign(vehiculo, updateVehiculoDto);
+    const updates = JSON.parse(JSON.stringify(updateVehiculoDto));
+    delete updates.mac;
 
-    const updated = await this.repositoryVehiculos.save(vehiculo);
+    if (Object.keys(updates).length > 0) {
+      const keys = Object.keys(updates);
+      const setCols = keys.map((k, i) => `"${k}" = $${i + 1}`).join(', ');
+      const values = keys.map((k) => (updates as any)[k]);
+      values.push(id);
+      await this.repositoryVehiculos.query(
+        `UPDATE "vehiculo" SET ${setCols} WHERE "id" = $${values.length}`,
+        values,
+      );
+    }
+
+    const updated = await this.findOne(id);
     await this.emitEvent('UPDATE', updated, ip, mac, undefined, usuario, rol);
     return updated;
   }

@@ -2,6 +2,7 @@ package ec.edu.espe.zonas.services.impl;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -35,8 +36,20 @@ public class ZonaServicioImpl implements ZonaServicio {
     @Override
     @Transactional(readOnly = true)
     public List<ZonaResponseDto> listarZonas() {
-        return repositorioZona.findAll().stream()
-                .map(this::toResponse)
+        List<Zona> zonas = repositorioZona.findAll();
+        if (zonas.isEmpty()) return List.of();
+
+        List<UUID> ids = zonas.stream().map(Zona::getId).collect(Collectors.toList());
+
+        Map<UUID, Long> ocupadosMap = repositorioEspacio.contarOcupadosPorZonas(ids)
+                .stream()
+                .collect(Collectors.toMap(
+                        row -> (UUID) row[0],
+                        row -> (Long) row[1]
+                ));
+
+        return zonas.stream()
+                .map(z -> toResponse(z, ocupadosMap.getOrDefault(z.getId(), 0L).intValue()))
                 .collect(Collectors.toList());
     }
 
@@ -81,10 +94,10 @@ public class ZonaServicioImpl implements ZonaServicio {
 
         repositorioZona.save(objZona);
 
-        return toResponse(objZona);
+        return toResponse(objZona, 0);
     }
 
-    
+
     @Override
     @Transactional
     public ZonaResponseDto actualizarZona(UUID idZona, ZonaRequestDto request) {
@@ -126,9 +139,10 @@ public class ZonaServicioImpl implements ZonaServicio {
         zona.setCapacidad(request.getCapacidad());
         zona.setFechaModificacion(LocalDateTime.now());
 
-        return toResponse(repositorioZona.save(zona));
+        int ocupados = (int) repositorioEspacio.contarOcupadosPorZona(idZona);
+        return toResponse(repositorioZona.save(zona), ocupados);
     }
-    
+
 
     @Override
     @Transactional
@@ -194,11 +208,15 @@ public class ZonaServicioImpl implements ZonaServicio {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Zona no encontrada con id: " + idZona));
-        return toResponse(zona);
+        int ocupados = (int) repositorioEspacio.contarOcupadosPorZona(idZona);
+        return toResponse(zona, ocupados);
     }
 
     // Mapper interno
-    private ZonaResponseDto toResponse(Zona objZona){
+    private ZonaResponseDto toResponse(Zona objZona, int ocupados){
+        int ocupacion = objZona.getCapacidad() > 0
+                ? Math.min((ocupados * 100) / objZona.getCapacidad(), 100)
+                : 0;
         return ZonaResponseDto.builder()
                 .idZona(objZona.getId())
                 .nombre(objZona.getNombre())
@@ -207,6 +225,7 @@ public class ZonaServicioImpl implements ZonaServicio {
                 .tipo(objZona.getTipo())
                 .capacidad(objZona.getCapacidad())
                 .estado(objZona.getEstado())
+                .ocupacion(ocupacion)
                 .espacios(objZona.getEspacios())
                 .fechaCreacion(objZona.getFechaCreacion())
                 .fechaModificacion(objZona.getFechaModificacion())

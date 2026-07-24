@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from "react"
-import { vehiclesApi } from "@/lib/api"
+import { vehiclesApi, asignacionesApi } from "@/lib/api"
 import { z } from "zod"
-import type { Vehicle, VehicleType, Clasificacion, TipoMoto, Cabina } from "@/types"
+import type { Vehicle, VehicleType, Clasificacion, TipoMoto, Cabina, Asignacion } from "@/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
@@ -14,8 +14,7 @@ import { Separator } from "@/components/ui/separator"
 import { toast } from "sonner"
 import {
   Plus, Pencil, Trash2, Loader2, Car, Gauge, DoorOpen, Box,
-  Search, X, AlertTriangle, Fuel, Cpu, Snowflake,
-  ChevronDown, ChevronUp
+  Search, X, AlertTriangle, Fuel, Cpu, Snowflake
 } from "lucide-react"
 
 // ─── Zod schemas ──────────────────────────────────────────────────
@@ -103,8 +102,17 @@ const INITIAL_FORM: VehicleFormData = {
   capacidadCarga: 1500,
 }
 
+function normalizeTipo(tipo?: string): VehicleType {
+  const map: Record<string, VehicleType> = {
+    auto: "auto", Auto: "auto",
+    moto: "moto", Motocicleta: "moto",
+    camioneta: "camioneta", Camioneta: "camioneta",
+  }
+  return map[tipo || ""] || "auto"
+}
+
 function getVehicleDetails(v: Vehicle): string {
-  const t = v.tipo?.toLowerCase()
+  const t = normalizeTipo(v.tipo)
   if (t === "moto") return v.tipoMoto || "-"
   if (t === "auto") return `${v.numeroPuertas} puertas / ${v.capacidadMaletero}L`
   if (t === "camioneta") return `${v.cabina || "-"} / ${v.capacidadCarga}kg`
@@ -114,6 +122,7 @@ function getVehicleDetails(v: Vehicle): string {
 // ─── Componente ────────────────────────────────────────────────────
 export default function VehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
+  const [assignments, setAssignments] = useState<Asignacion[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [filterTipo, setFilterTipo] = useState<string>("todos")
@@ -131,8 +140,12 @@ export default function VehiclesPage() {
 
   const load = useCallback(async () => {
     try {
-      const data = await vehiclesApi.list()
+      const [data, asigs] = await Promise.all([
+        vehiclesApi.list(),
+        asignacionesApi.list().catch(() => []),
+      ])
       setVehicles(data || [])
+      setAssignments(asigs || [])
     } catch {
       toast.error("Error al cargar vehículos")
     } finally {
@@ -146,17 +159,26 @@ export default function VehiclesPage() {
   const filtered = useMemo(() => {
     let list = vehicles
     if (filterTipo !== "todos") {
-      list = list.filter((v) => v.tipo?.toLowerCase() === filterTipo)
+      list = list.filter((v) => normalizeTipo(v.tipo) === filterTipo)
     }
     if (search.trim()) {
       const q = search.toLowerCase()
-      list = list.filter(
-        (v) =>
+      list = list.filter((v) => {
+        const tipoLabel = tipoConfig[normalizeTipo(v.tipo)]?.label || ""
+        const clasifLabel = clasificacionLabels[v.clasificacion || "Gasolina"] || ""
+        return (
           v.placa?.toLowerCase().includes(q) ||
           v.marca?.toLowerCase().includes(q) ||
           v.modelo?.toLowerCase().includes(q) ||
-          v.color?.toLowerCase().includes(q)
-      )
+          v.color?.toLowerCase().includes(q) ||
+          tipoLabel.toLowerCase().includes(q) ||
+          clasifLabel.toLowerCase().includes(q) ||
+          String(v.anio ?? "").includes(q) ||
+          getVehicleDetails(v).toLowerCase().includes(q) ||
+          (v.tipoMoto || "").toLowerCase().includes(q) ||
+          (v.cabina || "").toLowerCase().includes(q)
+        )
+      })
     }
     return list
   }, [vehicles, filterTipo, search])
@@ -165,11 +187,34 @@ export default function VehiclesPage() {
     const total = vehicles.length
     const byTipo: Record<string, number> = {}
     for (const v of vehicles) {
-      const t = (v.tipo || "auto").toLowerCase()
+      const t = normalizeTipo(v.tipo)
       byTipo[t] = (byTipo[t] || 0) + 1
     }
     return { total, byTipo }
   }, [vehicles])
+
+  const assignedVehicleIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const a of assignments) {
+      if (a.active !== false) ids.add(a.vehicleId)
+    }
+    return ids
+  }, [assignments])
+
+  const vehicleAssignments = useMemo(() => {
+    const map = new Map<string, { username: string; fecha: string }[]>()
+    for (const a of assignments) {
+      if (a.active !== false) {
+        const list = map.get(a.vehicleId) || []
+        list.push({
+          username: a.user?.username || a.userId.slice(0, 8),
+          fecha: a.fechaAsignacion || a.assignedAt || "",
+        })
+        map.set(a.vehicleId, list)
+      }
+    }
+    return map
+  }, [assignments])
 
   // ── Reset form ─────────────────────────────────────────────────
   const resetForm = () => {
@@ -180,7 +225,7 @@ export default function VehiclesPage() {
 
   // ── Open for edit ──────────────────────────────────────────────
   const openEdit = (v: Vehicle) => {
-    const tipo = (v.tipo || "auto").toLowerCase() as VehicleType
+    const tipo = normalizeTipo(v.tipo)
     setForm({
       tipo,
       placa: v.placa || "",
@@ -270,8 +315,6 @@ export default function VehiclesPage() {
   const isMoto = form.tipo === "moto"
   const isCamioneta = form.tipo === "camioneta"
 
-  const searchIcon = search ? X : Search
-
   // ── Render ─────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
@@ -280,7 +323,10 @@ export default function VehiclesPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Vehículos</h1>
           <p className="text-sm text-muted-foreground">
-            {counts.total} vehículo{counts.total !== 1 ? "s" : ""} registrado{counts.total !== 1 ? "s" : ""}
+            {counts.total} vehículo{counts.total !== 1 ? "s" : ""} ·{" "}
+            <span className="text-blue-600 font-medium">{counts.byTipo.auto || 0}</span> auto{counts.byTipo.auto !== 1 ? "s" : ""} ·{" "}
+            <span className="text-purple-600 font-medium">{counts.byTipo.moto || 0}</span> moto{counts.byTipo.moto !== 1 ? "s" : ""} ·{" "}
+            <span className="text-orange-600 font-medium">{counts.byTipo.camioneta || 0}</span> camioneta{counts.byTipo.camioneta !== 1 ? "s" : ""}
           </p>
         </div>
         <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm() }}>
@@ -302,15 +348,19 @@ export default function VehiclesPage() {
                   {(["auto", "moto", "camioneta"] as const).map((t) => {
                     const cfg = tipoConfig[t]
                     const Icon = cfg.icon
+                    const disabled = !!editing && form.tipo !== t
                     return (
                       <button
                         key={t}
                         type="button"
-                        onClick={() => set("tipo", t)}
-                        className={`flex flex-col items-center gap-1.5 rounded-lg border-2 p-3 text-sm font-medium transition-all cursor-pointer ${
+                        disabled={disabled}
+                        onClick={() => !disabled && set("tipo", t)}
+                        className={`flex flex-col items-center gap-1.5 rounded-lg border-2 p-3 text-sm font-medium transition-all ${
                           form.tipo === t
                             ? `${cfg.border} ${cfg.bg} text-foreground`
-                            : "border-muted bg-card text-muted-foreground hover:border-muted-foreground/30"
+                            : disabled
+                              ? "border-muted bg-muted/30 text-muted-foreground/50 cursor-not-allowed"
+                              : "border-muted bg-card text-muted-foreground hover:border-muted-foreground/30 cursor-pointer"
                         }`}
                       >
                         <Icon className="h-5 w-5" />
@@ -319,6 +369,7 @@ export default function VehiclesPage() {
                     )
                   })}
                 </div>
+                {err("tipo")}
               </div>
 
               {/* Datos básicos */}
@@ -487,19 +538,22 @@ export default function VehiclesPage() {
             )
           })}
         </div>
-        <div className="relative w-full sm:w-64">
-          <searchIcon
-            className={`absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 ${
-              search ? "text-primary cursor-pointer" : "text-muted-foreground"
-            }`}
-            onClick={() => { if (search) setSearch("") }}
-          />
+        <div className="relative flex-1 sm:max-w-72">
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Buscar por placa, marca..."
+            placeholder="Buscar por placa, marca, modelo..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-8 h-9 text-sm"
+            className="pl-8 pr-8 h-9 text-sm"
           />
+          {search && (
+            <button
+              onClick={() => setSearch("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -558,8 +612,8 @@ export default function VehiclesPage() {
                 </TableRow>
               ) : (
                 filtered.map((v) => {
-                  const t = (v.tipo || "auto").toLowerCase()
-                  const cfg = tipoConfig[t] || tipoConfig.auto
+                  const t = normalizeTipo(v.tipo)
+                  const cfg = tipoConfig[t]
                   const Icon = cfg.icon
                   const ClasifIcon = clasificacionIcon[v.clasificacion || "Gasolina"] || Fuel
                   return (
@@ -663,7 +717,7 @@ export default function VehiclesPage() {
               <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
                 <div className="flex items-center gap-3">
                   {(() => {
-                    const t = (deleting.tipo || "auto").toLowerCase()
+                    const t = normalizeTipo(deleting.tipo)
                     const cfg = tipoConfig[t] || tipoConfig.auto
                     const Icon = cfg.icon
                     return (
@@ -686,7 +740,7 @@ export default function VehiclesPage() {
                   </div>
                   <div>
                     <span className="text-muted-foreground">Tipo:</span>{" "}
-                    {tipoConfig[(deleting.tipo || "auto").toLowerCase()]?.label || deleting.tipo}
+                    {tipoConfig[normalizeTipo(deleting.tipo)]?.label || deleting.tipo}
                   </div>
                   <div>
                     <span className="text-muted-foreground">Clasificación:</span>{" "}
@@ -698,15 +752,45 @@ export default function VehiclesPage() {
                 </div>
               </div>
 
-              <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3 text-sm">
-                <p className="font-medium flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4" />
-                  Esta acción no se puede deshacer
-                </p>
-                <p className="text-muted-foreground text-xs mt-1">
-                  El vehículo y todos sus datos asociados serán eliminados permanentemente.
-                </p>
-              </div>
+              {(() => {
+                const isAssigned = assignedVehicleIds.has(deleting.id)
+                const asigs = vehicleAssignments.get(deleting.id) || []
+                return isAssigned ? (
+                  <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-3 text-sm space-y-2">
+                    <p className="font-medium flex items-center gap-2 text-amber-800 dark:text-amber-200">
+                      <AlertTriangle className="h-4 w-4" />
+                      Vehículo asignado
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Eliminá las siguientes asignaciones primero:
+                    </p>
+                    <div className="space-y-1.5">
+                      {asigs.map((a, i) => (
+                        <div key={i} className="flex items-center justify-between text-xs bg-amber-100/50 dark:bg-amber-900/30 rounded px-2 py-1.5">
+                          <span className="font-medium">{a.username}</span>
+                          {a.fecha && (
+                            <span className="text-muted-foreground">
+                              {new Date(a.fecha).toLocaleDateString("es-ES", {
+                                day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
+                              })}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3 text-sm">
+                    <p className="font-medium flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4" />
+                      Esta acción no se puede deshacer
+                    </p>
+                    <p className="text-muted-foreground text-xs mt-1">
+                      El vehículo y todos sus datos asociados serán eliminados permanentemente.
+                    </p>
+                  </div>
+                )
+              })()}
 
               <div className="flex justify-end gap-2">
                 <Button
@@ -721,10 +805,10 @@ export default function VehiclesPage() {
                   type="button"
                   variant="destructive"
                   onClick={confirmDelete}
-                  disabled={deletingLoading}
+                  disabled={deletingLoading || assignedVehicleIds.has(deleting.id)}
                 >
                   {deletingLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Eliminar vehículo
+                  {assignedVehicleIds.has(deleting.id) ? "No se puede eliminar" : "Eliminar vehículo"}
                 </Button>
               </div>
             </div>

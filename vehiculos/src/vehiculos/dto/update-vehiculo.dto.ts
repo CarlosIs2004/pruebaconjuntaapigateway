@@ -6,8 +6,8 @@ export class UpdateVehiculoDto {
     @IsOptional()
     @IsString()
     @IsNotEmpty()
-    @Matches(/^[A-Z]{3}-\d{4}$/, {
-        message: "La placa debe tener el formato ABC-1234"
+    @Matches(/^[A-Za-z]{2,3}-\d{3,4}[A-Za-z]?$/, {
+        message: "La placa debe tener el formato ABC-1234 o AB-123C"
     })
     placa?: string;
 
