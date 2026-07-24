@@ -97,10 +97,7 @@ const INITIAL_FORM: VehicleFormData = {
   clasificacion: "Gasolina",
   numeroPuertas: 4,
   capacidadMaletero: 470,
-  tipoMoto: "Deportivo",
-  cabina: "Doble",
-  capacidadCarga: 1500,
-}
+} as VehicleFormData
 
 function normalizeTipo(tipo?: string): VehicleType {
   const map: Record<string, VehicleType> = {
@@ -315,6 +312,7 @@ export default function VehiclesPage() {
   const isMoto = form.tipo === "moto"
   const isCamioneta = form.tipo === "camioneta"
 
+const SearchIcon = search ? X : Search
   // ── Render ─────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
@@ -538,8 +536,13 @@ export default function VehiclesPage() {
             )
           })}
         </div>
-        <div className="relative flex-1 sm:max-w-72">
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="relative w-full sm:w-64">
+          <SearchIcon
+            className={`absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 ${
+              search ? "text-primary cursor-pointer" : "text-muted-foreground"
+            }`}
+            onClick={() => { if (search) setSearch("") }}
+          />
           <Input
             placeholder="Buscar por placa, marca, modelo..."
             value={search}
