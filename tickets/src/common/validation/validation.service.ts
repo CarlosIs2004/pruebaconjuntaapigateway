@@ -87,11 +87,17 @@ export class ValidationService {
         }),
       );
       if (status === 200) return;
-      throw new BadRequestException(
-        `El usuario con ID "${id}" no existe (status: ${status})`,
-      );
     } catch (error: any) {
-      if (error instanceof BadRequestException) throw error;
+      try {
+        const personsUrl = this.usuariosUrl.replace(/\/users$/, '/persons');
+        const { status } = await firstValueFrom(
+          this.httpService.get(`${personsUrl}/${id}`, {
+            headers: this.headers,
+          }),
+        );
+        if (status === 200) return;
+      } catch (personErr) {}
+
       if (error?.response?.status === 404) {
         throw new BadRequestException(
           `El usuario con ID "${id}" no existe`,

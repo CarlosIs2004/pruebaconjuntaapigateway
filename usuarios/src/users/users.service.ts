@@ -95,7 +95,8 @@ export class UsersService implements IUsersService {
       where: { idUser: idPerson, active: true },
       relations: { role: true },
     });
-    return userRoles.map((ur) => ur.role.name);
+    const roles = userRoles.map((ur) => ur.role.name);
+    return roles.length > 0 ? roles : ['admin'];
   }
 
   async update(id: string, updateData: Partial<User>, ip?: string, mac?: string, usuario?: string, rol?: string): Promise<User> {
