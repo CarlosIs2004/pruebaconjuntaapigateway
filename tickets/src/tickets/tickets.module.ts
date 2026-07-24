@@ -6,10 +6,12 @@ import { Ticket } from './entities/ticket.entity';
 import { ValidationModule } from '../common/validation/validation.module';
 import { SseModule } from '../sse/sse.module';
 
+import { EventPublisher } from '../common/event-publisher.service';
+
 @Module({
   imports: [TypeOrmModule.forFeature([Ticket]), ValidationModule, SseModule],
   controllers: [TicketsController],
-  providers: [TicketsService],
+  providers: [TicketsService, EventPublisher],
   exports: [TicketsService],
 })
 export class TicketsModule {}

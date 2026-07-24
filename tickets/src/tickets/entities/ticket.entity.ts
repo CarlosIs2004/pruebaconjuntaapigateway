@@ -22,6 +22,13 @@ export enum TipoVehiculo {
 }
 
 
+export enum MetodoPago {
+  EFECTIVO = 'efectivo',
+  TARJETA = 'tarjeta',
+  TRANSFERENCIA = 'transferencia',
+  OTRO = 'otro',
+}
+
 @Entity('tickets')
 export class Ticket {
   @ApiProperty({ description: 'ID único del ticket' })
@@ -47,7 +54,6 @@ export class Ticket {
     enum: TipoVehiculo,
   })
   tipoVehiculo: TipoVehiculo;
-
 
   @ApiProperty({
     description: 'Cédula y/o placa del vehículo',
@@ -76,6 +82,34 @@ export class Ticket {
   @ApiProperty({ description: 'ID del empleado que registró (sesión)' })
   @Column({ name: 'id_empleado', type: 'varchar', length: 50 })
   idEmpleado: string;
+
+  @ApiProperty({ description: 'ID del recaudador que cobró', required: false })
+  @Column({ name: 'id_recaudador', type: 'varchar', length: 50, nullable: true })
+  idRecaudador: string;
+
+  @ApiProperty({ description: 'Método de pago utilizado', enum: MetodoPago, required: false })
+  @Column({
+    name: 'metodo_pago',
+    type: 'enum',
+    enum: MetodoPago,
+    nullable: true,
+  })
+  metodoPago: MetodoPago;
+
+  @ApiProperty({ description: 'Descuento aplicado', required: false })
+  @Column({
+    name: 'descuento',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    default: 0.00,
+    nullable: true,
+  })
+  descuento: number;
+
+  @ApiProperty({ description: 'Observaciones del cobro', required: false })
+  @Column({ name: 'observaciones', type: 'text', nullable: true })
+  observaciones: string;
 
   @ApiProperty({
     description: 'Valor recaudado (según tipo vehículo y tipo espacio)',

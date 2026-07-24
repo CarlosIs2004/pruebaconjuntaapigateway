@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react"
+import { useAuth } from "@/providers/auth-provider"
 import { ticketsApi, vehiclesApi, usersApi, spacesApi, asignacionesApi } from "@/lib/api"
 import type { Ticket, Vehicle, User, Espacio, Asignacion } from "@/types"
 import { Button } from "@/components/ui/button"
@@ -37,6 +38,7 @@ const tarifas: Record<string, number> = {
 const INITIAL_FORM = { idUsuario: "", idVehiculo: "", idEspacio: "", idEmpleado: "" }
 
 export default function TicketsPage() {
+  const { profile } = useAuth()
   const [tickets, setTickets] = useState<Ticket[]>([])
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [users, setUsers] = useState<User[]>([])
@@ -137,13 +139,13 @@ export default function TicketsPage() {
         const espacioStr = espacio ? `${espacio.codigo} ${tipoEspacioLabel[espacio.tipo] || ""} ${espacio.nombreZona || ""}` : ""
         if (espacioStr.toLowerCase().includes(q)) return true
 
-        const propName = userMap.get(t.idUsuario)?.username || t.idUsuario.slice(0, 8)
+        const propName = (t.idUsuario && userMap.get(t.idUsuario)?.username) || t.idUsuario?.slice(0, 8) || "—"
         if (propName.toLowerCase().includes(q)) return true
 
         const v = vehicleMap.get(t.idVehiculo) || t.vehiculo
         if (v && [v.placa, v.marca, v.modelo, v.color].some((f) => f?.toLowerCase().includes(q))) return true
 
-        const empName = t.idEmpleado ? (userMap.get(t.idEmpleado)?.username || t.idEmpleado.slice(0, 8)) : ""
+        const empName = t.idEmpleado ? (userMap.get(t.idEmpleado)?.username || t.idEmpleado?.slice(0, 8) || "—") : ""
         if (empName.toLowerCase().includes(q)) return true
 
         const estadoLabel = estadoConfig[t.estadoTicket || "activo"]?.label || ""
@@ -161,7 +163,8 @@ export default function TicketsPage() {
     if (!form.idEspacio) { setFormErrors("Seleccioná un espacio"); return }
     if (!form.idUsuario) { setFormErrors("Seleccioná un propietario"); return }
     if (!form.idVehiculo) { setFormErrors("Seleccioná un vehículo"); return }
-    if (!form.idEmpleado) { setFormErrors("Seleccioná un recaudador"); return }
+
+    const activeEmpleadoId = profile?.id || users[0]?.idPerson || ""
 
     setSaving(true)
     try {
@@ -170,7 +173,7 @@ export default function TicketsPage() {
         idUsuario: form.idUsuario,
         idVehiculo: form.idVehiculo,
         fechaHoraIngreso: new Date().toISOString(),
-        idEmpleado: form.idEmpleado,
+        idEmpleado: activeEmpleadoId,
       })
       toast.success("Ticket creado")
       setOpen(false)
@@ -185,9 +188,11 @@ export default function TicketsPage() {
 
   const handleCobrar = async () => {
     if (!cobrando) return
+    const ticketId = cobrando.idTicket || cobrando.id
+    if (!ticketId) return
     setCobrandoLoading(true)
     try {
-      await ticketsApi.cobrar(cobrando.id, new Date().toISOString())
+      await ticketsApi.cobrar(ticketId, { fechaHoraSalida: new Date().toISOString() })
       toast.success("Ticket cobrado")
       setCobrando(null)
       load()
@@ -200,8 +205,10 @@ export default function TicketsPage() {
 
   const handleAnular = async (ticket: Ticket) => {
     if (!confirm("¿Estás seguro de anular este ticket?")) return
+    const ticketId = ticket.idTicket || ticket.id
+    if (!ticketId) return
     try {
-      await ticketsApi.anular(ticket.id)
+      await ticketsApi.anular(ticketId)
       toast.success("Ticket anulado")
       load()
     } catch (e) {
@@ -217,24 +224,20 @@ export default function TicketsPage() {
   const set = (field: string, value: string) => {
     setForm((prev) => {
       const next = { ...prev, [field]: value }
-      // Clear vehicle when user changes
       if (field === "idUsuario") next.idVehiculo = ""
       return next
     })
     setFormErrors("")
   }
 
-  // Filtered vehicle list for selected user
   const availableVehicles = useMemo(() => {
     if (!form.idUsuario) return []
     const vehicleIds = userVehicleIds.get(form.idUsuario) || []
     return vehicleIds.map((vid) => vehicleMap.get(vid)).filter(Boolean) as Vehicle[]
   }, [form.idUsuario, userVehicleIds, vehicleMap])
 
-  // ── Render ───────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Tickets</h1>
@@ -260,96 +263,103 @@ export default function TicketsPage() {
           ))}
           <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm() }}>
             <DialogTrigger render={<Button><Plus className="mr-2 h-4 w-4" /> Nuevo Ticket</Button>} />
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="sm:max-w-lg">
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
-                  <TicketIcon className="h-5 w-5" />
+                  <Car className="h-5 w-5" />
                   Nuevo Ticket
                 </DialogTitle>
               </DialogHeader>
 
               <div className="space-y-5">
-                <div className="space-y-3 rounded-lg border bg-card p-4">
-                  <h3 className="text-sm font-medium text-muted-foreground">Datos del ticket</h3>
-
-                  {/* Propietario */}
-                  <div className="space-y-1">
-                    <Label className="flex items-center gap-1.5">
-                      <UserIcon className="h-3.5 w-3.5 text-muted-foreground" /> Propietario *
-                    </Label>
-                    <Select value={form.idUsuario} onValueChange={(v) => set("idUsuario", v)}>
-                      <SelectTrigger>
-                        {(() => {
-                          if (!form.idUsuario) return <SelectValue placeholder="Seleccionar propietario" />
-                          const u = userMap.get(form.idUsuario)
-                          return u ? u.username : form.idUsuario.slice(0, 8)
-                        })()}
-                      </SelectTrigger>
-                      <SelectContent>
-                        {activeUsers.length === 0 ? (
-                          <div className="p-2 text-sm text-muted-foreground text-center">No hay usuarios activos</div>
-                        ) : (
-                          activeUsers.map((u) => (
-                            <SelectItem key={u.idPerson} value={u.idPerson}>
-                              <span className="flex items-center gap-2">
-                                <UserIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                                {u.username}
-                              </span>
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
+                <div className="rounded-lg border bg-card p-4 space-y-3">
+                  <div className="flex items-center gap-2 pb-1">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10">
+                      <UserIcon className="h-3.5 w-3.5 text-primary" />
+                    </div>
+                    <h3 className="text-sm font-semibold">Propietario y vehículo</h3>
                   </div>
 
-                  {/* Vehículo */}
-                  <div className="space-y-1">
-                    <Label className="flex items-center gap-1.5">
-                      <Car className="h-3.5 w-3.5 text-muted-foreground" /> Vehículo *
-                    </Label>
-                    <Select
-                      value={form.idVehiculo}
-                      onValueChange={(v) => set("idVehiculo", v)}
-                      disabled={!form.idUsuario}
-                    >
-                      <SelectTrigger>
-                        {(() => {
-                          if (!form.idUsuario) return <SelectValue placeholder="Primero seleccioná un propietario" />
-                          if (!form.idVehiculo) return <SelectValue placeholder="Seleccionar vehículo" />
-                          const v = vehicleMap.get(form.idVehiculo)
-                          return v ? `${v.placa} — ${v.marca} ${v.modelo}` : form.idVehiculo.slice(0, 8)
-                        })()}
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableVehicles.length === 0 ? (
-                          <div className="p-2 text-sm text-muted-foreground text-center">
-                            {form.idUsuario ? "Este propietario no tiene vehículos asignados" : "Seleccioná un propietario primero"}
-                          </div>
-                        ) : (
-                          availableVehicles.map((v) => (
-                            <SelectItem key={v.id} value={v.id}>
-                              <span className="flex items-center gap-2">
-                                <span className="inline-block h-3 w-3 rounded-full border shrink-0" style={{ backgroundColor: v.color?.toLowerCase() }} />
-                                {v.placa} — {v.marca} {v.modelo}
-                              </span>
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label className="text-xs font-medium text-muted-foreground">Propietario *</Label>
+                      <Select value={form.idUsuario} onValueChange={(v) => v && set("idUsuario", v)}>
+                        <SelectTrigger>
+                          {(() => {
+                            if (!form.idUsuario) return <SelectValue placeholder="Seleccionar..." />
+                            const u = userMap.get(form.idUsuario)
+                            return u ? u.username : (form.idUsuario?.slice(0, 8) || "")
+                          })()}
+                        </SelectTrigger>
+                        <SelectContent>
+                          {activeUsers.length === 0 ? (
+                            <div className="p-2 text-sm text-muted-foreground text-center">No hay usuarios activos</div>
+                          ) : (
+                            activeUsers.map((u) => (
+                              <SelectItem key={u.idPerson} value={u.idPerson}>
+                                <span className="flex items-center gap-2">
+                                  <UserIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                                  {u.username}
+                                </span>
+                              </SelectItem>
+                            ))
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-xs font-medium text-muted-foreground">Vehículo *</Label>
+                      <Select
+                        value={form.idVehiculo}
+                        onValueChange={(v) => v && set("idVehiculo", v)}
+                        disabled={!form.idUsuario}
+                      >
+                        <SelectTrigger>
+                          {(() => {
+                            if (!form.idUsuario) return <SelectValue placeholder="Primero el propietario" />
+                            if (!form.idVehiculo) return <SelectValue placeholder="Seleccionar..." />
+                            const v = vehicleMap.get(form.idVehiculo)
+                            return v ? `${v.placa} — ${v.marca} ${v.modelo}` : (form.idVehiculo?.slice(0, 8) || "")
+                          })()}
+                        </SelectTrigger>
+                        <SelectContent>
+                          {availableVehicles.length === 0 ? (
+                            <div className="p-2 text-sm text-muted-foreground text-center">
+                              {form.idUsuario ? "Este propietario no tiene vehículos asignados" : "Seleccioná un propietario primero"}
+                            </div>
+                          ) : (
+                            availableVehicles.map((v) => (
+                              <SelectItem key={v.id} value={v.id}>
+                                <span className="flex items-center gap-2">
+                                  <span className="inline-block h-3 w-3 rounded-full border shrink-0" style={{ backgroundColor: v.color?.toLowerCase() }} />
+                                  {v.placa} — {v.marca} {v.modelo}
+                                </span>
+                              </SelectItem>
+                            ))
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border bg-card p-4 space-y-3">
+                  <div className="flex items-center gap-2 pb-1">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-100 dark:bg-emerald-900/30">
+                      <ParkingCircle className="h-3.5 w-3.5 text-emerald-600" />
+                    </div>
+                    <h3 className="text-sm font-semibold">Ubicación</h3>
                   </div>
 
-                  {/* Espacio */}
                   <div className="space-y-1">
-                    <Label className="flex items-center gap-1.5">
-                      <ParkingCircle className="h-3.5 w-3.5 text-muted-foreground" /> Espacio *
-                    </Label>
-                    <Select value={form.idEspacio} onValueChange={(v) => set("idEspacio", v)}>
-                      <SelectTrigger>
+                    <Label className="text-xs font-medium text-muted-foreground">Espacio *</Label>
+                    <Select value={form.idEspacio} onValueChange={(v) => v && set("idEspacio", v)}>
+                      <SelectTrigger className="w-full">
                         {(() => {
-                          if (!form.idEspacio) return <SelectValue placeholder="Seleccionar espacio" />
+                          if (!form.idEspacio) return <SelectValue placeholder="Seleccionar..." />
                           const e = espacioMap.get(form.idEspacio)
-                          return e ? `${e.codigo} - ${tipoEspacioLabel[e.tipo] || e.tipo} (${e.nombreZona || e.idZona.slice(0, 8)})` : form.idEspacio.slice(0, 8)
+                          return e ? `${e.codigo} - ${tipoEspacioLabel[e.tipo] || e.tipo} (${e.nombreZona || e.idZona?.slice(0, 8) || "Sin zona"})` : (form.idEspacio?.slice(0, 8) || "")
                         })()}
                       </SelectTrigger>
                       <SelectContent>
@@ -366,29 +376,6 @@ export default function TicketsPage() {
                             </SelectItem>
                           ))
                         )}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* Empleado */}
-                  <div className="space-y-1">
-                    <Label className="flex items-center gap-1.5">
-                      <UserIcon className="h-3.5 w-3.5 text-muted-foreground" /> Recaudador *
-                    </Label>
-                    <Select value={form.idEmpleado} onValueChange={(v) => set("idEmpleado", v)}>
-                      <SelectTrigger>
-                        {(() => {
-                          if (!form.idEmpleado) return <SelectValue placeholder="Seleccionar recaudador" />
-                          const u = userMap.get(form.idEmpleado)
-                          return u ? u.username : form.idEmpleado.slice(0, 8)
-                        })()}
-                      </SelectTrigger>
-                      <SelectContent>
-                        {activeUsers.map((u) => (
-                          <SelectItem key={u.idPerson} value={u.idPerson}>
-                            {u.username}
-                          </SelectItem>
-                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -416,7 +403,6 @@ export default function TicketsPage() {
         </div>
       </div>
 
-      {/* Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-1.5">
           {(["todos", "activo", "pagado", "anulado"] as const).map((e) => {
@@ -426,7 +412,6 @@ export default function TicketsPage() {
             return (
               <button
                 key={e}
-                type="button"
                 onClick={() => setFilterEstado(e)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
                   active
@@ -463,7 +448,6 @@ export default function TicketsPage() {
         </div>
       </div>
 
-      {/* Table */}
       <Card>
         <CardContent className="p-0">
           <Table>
@@ -493,25 +477,14 @@ export default function TicketsPage() {
                     {search || filterEstado !== "todos" ? (
                       <>
                         <Search className="mx-auto h-8 w-8 text-muted-foreground/50" />
-                        <p className="mt-2 text-sm text-muted-foreground">
-                          No se encontraron tickets con esos filtros
-                        </p>
-                        <Button
-                          variant="link"
-                          size="sm"
-                          className="mt-1"
-                          onClick={() => { setSearch(""); setFilterEstado("todos") }}
-                        >
-                          Limpiar filtros
-                        </Button>
+                        <p className="mt-2 font-medium text-sm">No se encontraron tickets</p>
+                        <p className="text-xs text-muted-foreground">Prueba ajustando los filtros de búsqueda</p>
                       </>
                     ) : (
                       <>
-                        <TicketIcon className="mx-auto h-10 w-10 text-muted-foreground/40" />
-                        <p className="mt-3 text-sm font-medium">No hay tickets</p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Creá el primer ticket con el botón "Nuevo Ticket"
-                        </p>
+                        <Car className="mx-auto h-8 w-8 text-muted-foreground/50" />
+                        <p className="mt-2 font-medium text-sm">No hay tickets registrados</p>
+                        <p className="text-xs text-muted-foreground">Registra un nuevo ticket de ingreso</p>
                       </>
                     )}
                   </TableCell>
@@ -520,77 +493,78 @@ export default function TicketsPage() {
                 filtrados.map((t) => {
                   const espacio = espacioMap.get(t.idEspacio) || t.espacio
                   const v = vehicleMap.get(t.idVehiculo) || t.vehiculo
-                  const propName = userMap.get(t.idUsuario)?.username || t.idUsuario.slice(0, 8)
-                  const empName = t.idEmpleado ? (userMap.get(t.idEmpleado)?.username || t.idEmpleado.slice(0, 8)) : "—"
+                  const u = userMap.get(t.idUsuario)
+                  const propName = u ? u.username : (t.idUsuario ? `Cliente #${t.idUsuario.slice(0, 6)}` : "Sin asignar")
+                  const ticketRef = (t.idTicket || t.id || "").slice(0, 6).toUpperCase()
                   const cfg = estadoConfig[t.estadoTicket || "activo"] || estadoConfig.activo
-                  return (
-                    <TableRow key={t.id} className="group">
-                      {/* Tipo */}
-                      <TableCell className="hidden sm:table-cell">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                          <Car className="h-4 w-4" />
-                        </div>
-                      </TableCell>
+                  const valor = Number(t.valorRecaudado || t.total || 0)
 
-                      {/* Espacio */}
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="font-medium text-sm leading-tight">{espacio?.codigo || t.idEspacio.slice(0, 8)}</span>
-                          {espacio && (
-                            <span className="text-xs text-muted-foreground leading-tight">
-                              {tipoEspacioLabel[espacio.tipo] || espacio.tipo}
-                              {espacio.nombreZona && ` · ${espacio.nombreZona}`}
+                  return (
+                    <TableRow key={t.idTicket || t.id} className="group">
+                      <TableCell className="hidden sm:table-cell">
+                        <div className="flex items-center gap-2">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200 shrink-0">
+                            <Car className="h-4 w-4" />
+                          </div>
+                          {ticketRef && (
+                            <span className="font-mono text-xs font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                              #{ticketRef}
                             </span>
                           )}
                         </div>
                       </TableCell>
-
-                      {/* Propietario */}
                       <TableCell>
-                        <div className="flex items-center gap-2">
-                          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-200 shrink-0">
-                            <UserIcon className="h-3.5 w-3.5" />
-                          </div>
-                          <span className="text-sm">{propName}</span>
+                        <div className="flex flex-col">
+                          <span className="font-medium text-sm leading-tight">
+                            {espacio ? espacio.codigo : (t.idEspacio ? `Espacio #${t.idEspacio.slice(0, 6)}` : "Sin asignar")}
+                          </span>
+                          <span className="text-xs text-muted-foreground leading-tight">
+                            {espacio ? (
+                              <>
+                                {tipoEspacioLabel[espacio.tipo] || espacio.tipo}
+                                {espacio.nombreZona && ` · ${espacio.nombreZona}`}
+                              </>
+                            ) : (
+                              "No especificado"
+                            )}
+                          </span>
                         </div>
                       </TableCell>
-
-                      {/* Vehículo */}
                       <TableCell>
-                        {v ? (
-                          <div className="flex flex-col">
-                            <span className="font-mono font-semibold text-sm leading-tight">{v.placa}</span>
-                            <span className="text-xs text-muted-foreground leading-tight">{v.marca} {v.modelo}</span>
+                        <div className="flex items-center gap-2">
+                          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200 shrink-0">
+                            <UserIcon className="h-3.5 w-3.5" />
                           </div>
-                        ) : (
-                          <span className="text-xs font-mono text-muted-foreground">{t.idVehiculo.slice(0, 8)}</span>
-                        )}
+                          <span className="text-sm font-medium">{propName}</span>
+                        </div>
                       </TableCell>
-
-                      {/* Ingreso */}
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="font-mono font-semibold text-sm leading-tight">
+                            {v ? v.placa : (t.ccPlaca || (t.idVehiculo ? `Placa #${t.idVehiculo.slice(0, 6)}` : "Sin registrar"))}
+                          </span>
+                          <span className="text-xs text-muted-foreground leading-tight">
+                            {v ? `${v.marca} ${v.modelo}` : (t.tipoVehiculo ? `Tipo: ${t.tipoVehiculo}` : "Sin información")}
+                          </span>
+                        </div>
+                      </TableCell>
                       <TableCell className="hidden md:table-cell">
                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <Calendar className="h-3 w-3 shrink-0" />
+                          <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
                           <span>{new Date(t.fechaHoraIngreso).toLocaleDateString("es-ES", {
                             day: "2-digit", month: "short", year: "numeric",
                             hour: "2-digit", minute: "2-digit"
                           })}</span>
                         </div>
                       </TableCell>
-
-                      {/* Total */}
                       <TableCell>
-                        <span className="font-medium text-sm">
-                          ${(t.valorRecaudado || t.total || 0).toFixed(2)}
+                        <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400">
+                          ${valor.toFixed(2)}
                         </span>
                       </TableCell>
-
-                      {/* Estado */}
                       <TableCell>
                         <Badge className={cfg.color}>{cfg.label}</Badge>
                       </TableCell>
-
-                      {/* Acciones */}
                       <TableCell>
                         <div className="flex gap-0.5 opacity-60 group-hover:opacity-100 transition-all duration-200">
                           {t.estadoTicket === "activo" && (
@@ -627,7 +601,6 @@ export default function TicketsPage() {
         </CardContent>
       </Card>
 
-      {/* Cobrar dialog */}
       <Dialog open={!!cobrando} onOpenChange={(v) => { if (!v) setCobrando(null) }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -640,21 +613,22 @@ export default function TicketsPage() {
           {cobrando && (() => {
             const espacio = espacioMap.get(cobrando.idEspacio) || cobrando.espacio
             const v = vehicleMap.get(cobrando.idVehiculo) || cobrando.vehiculo
-            const propName = userMap.get(cobrando.idUsuario)?.username || cobrando.idUsuario.slice(0, 8)
+            const propName = (cobrando.idUsuario && userMap.get(cobrando.idUsuario)?.username) || cobrando.idUsuario?.slice(0, 8) || "—"
+            const montoTotal = Number(cobrando.valorRecaudado || cobrando.total || 0)
             return (
             <div className="space-y-4">
               <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-medium">{propName}</p>
-                    <p className="font-mono font-semibold text-sm">{v?.placa || cobrando.idVehiculo.slice(0, 8)}</p>
+                    <p className="font-mono font-semibold text-sm">{v?.placa || cobrando.idVehiculo?.slice(0, 8) || "—"}</p>
                   </div>
                   <Badge className="bg-blue-100 text-blue-800">Activo</Badge>
                 </div>
                 <Separator />
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <div>
-                    <span className="text-muted-foreground">Espacio:</span> {espacio?.codigo || cobrando.idEspacio.slice(0, 8)}
+                    <span className="text-muted-foreground">Espacio:</span> {espacio?.codigo || cobrando.idEspacio?.slice(0, 8) || "—"}
                   </div>
                   <div>
                     <span className="text-muted-foreground">Ingreso:</span>{" "}
@@ -666,7 +640,7 @@ export default function TicketsPage() {
                 <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3 text-center">
                   <p className="text-xs text-muted-foreground">Total a cobrar</p>
                   <p className="text-2xl font-bold text-emerald-600">
-                    ${(cobrando.valorRecaudado || cobrando.total || 0).toFixed(2)}
+                    ${montoTotal.toFixed(2)}
                   </p>
                 </div>
               </div>
@@ -685,10 +659,10 @@ export default function TicketsPage() {
                 <Button variant="outline" onClick={() => setCobrando(null)} disabled={cobrandoLoading}>
                   Cancelar
                 </Button>
-                <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={handleCobrar} disabled={cobrandoLoading}>
+                <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleCobrar} disabled={cobrandoLoading}>
                   {cobrandoLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   <DollarSign className="mr-1 h-4 w-4" />
-                  Cobrar ${(cobrando.valorRecaudado || cobrando.total || 0).toFixed(2)}
+                  Cobrar ${montoTotal.toFixed(2)}
                 </Button>
               </div>
             </div>

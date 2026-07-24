@@ -140,8 +140,16 @@ services:
       USUARIOS_API_URL: http://usuarios:3001/users
       ESPACIOS_API_URL: http://zonas:8080/api/v1/espacios
       SERVICE_JWT_TOKEN: ${SERVICE_JWT_TOKEN:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMWQzNzg5My01NWU3LTQ4ZmQtYTE0OS1kOTNkNmFlNmI2NTEiLCJ1c2VybmFtZSI6InN2Y2ludGVybm8iLCJpYXQiOjE3ODQ1MTA5NzMsImV4cCI6MjEwMDA4Njk3M30.-1hWlbi_SlkC76T0hyS8cfqusfInHwbAYaiJqZusEzM}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: audit_user
+      RABBITMQ_PASSWORD: audit_pass
+      RABBITMQ_QUEUE: audit_queue
+      RABBITMQ_EXCHANGE: audit_exchange
+      RABBITMQ_ROUTING_KEY: audit.event
     depends_on:
       - db_postgres
+      - rabbitmq
     networks:
       - app-net
 

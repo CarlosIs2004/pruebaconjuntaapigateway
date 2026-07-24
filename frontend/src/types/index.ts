@@ -130,6 +130,7 @@ export interface Zona {
   descripcion?: string
   tipo: TipoZona
   capacidad: number
+  ocupacion?: number
   estado: number
   activo?: boolean
   espacios?: Espacio[]
@@ -177,17 +178,24 @@ export interface Asignacion {
   vehicle?: { placa: string }
 }
 
-// Ticket — lowercase enum values
 export type EstadoTicket = "activo" | "pagado" | "anulado"
+export type MetodoPago = "efectivo" | "tarjeta" | "transferencia" | "otro"
 
 export interface Ticket {
-  id: string
+  id?: string
+  idTicket?: string
   idEspacio: string
   idUsuario: string
   idVehiculo: string
   fechaHoraIngreso: string
   fechaHoraSalida?: string
   idEmpleado?: string
+  idRecaudador?: string
+  metodoPago?: MetodoPago
+  descuento?: number
+  observaciones?: string
+  tipoVehiculo?: string
+  ccPlaca?: string
   estadoTicket?: EstadoTicket
   valorRecaudado?: number
   total?: number
@@ -203,6 +211,13 @@ export interface CreateTicketPayload {
   idEmpleado: string
   fechaHoraSalida?: string
   valorRecaudado?: number
+}
+
+export interface CobrarTicketPayload {
+  fechaHoraSalida?: string
+  metodoPago?: MetodoPago
+  descuento?: number
+  observaciones?: string
 }
 
 // Audit

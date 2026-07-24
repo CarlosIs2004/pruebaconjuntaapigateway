@@ -5,12 +5,15 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Ticket, EstadoTicket, TipoVehiculo } from './entities/ticket.entity';
+import { Ticket, EstadoTicket, TipoVehiculo, MetodoPago } from './entities/ticket.entity';
 import { CreateTicketDto } from './dto/create-ticket.dto';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
+import { CobrarTicketDto } from './dto/cobrar-ticket.dto';
 import { ValidationService } from '../common/validation/validation.service';
 import { TARIFAS_POR_HORA } from './tarifas.constants';
 import { SseService } from '../sse/sse.service';
+
+import { EventPublisher } from '../common/event-publisher.service';
 
 @Injectable()
 export class TicketsService {
@@ -19,6 +22,7 @@ export class TicketsService {
     private readonly ticketRepository: Repository<Ticket>,
     private readonly validationService: ValidationService,
     private readonly sseService: SseService,
+    private readonly eventPublisher: EventPublisher,
   ) {}
 
   private validarTransicion(actual: EstadoTicket, nuevo: EstadoTicket): void {
@@ -30,7 +34,7 @@ export class TicketsService {
     const permitidos = transicionesValidas[actual];
     if (!permitidos.includes(nuevo)) {
       throw new BadRequestException(
-        `No se puede cambiar de "${actual}" a "${nuevo}". Transiciones válidas: activo → pagado | anulado`,
+        `Transición no permitida: de "${actual}" a "${nuevo}"`,
       );
     }
   }
@@ -52,31 +56,68 @@ export class TicketsService {
       this.validationService.validateUsuario(createTicketDto.idEmpleado),
     ]);
     this.validationService.validateCompatibilidad(vehiculoData.tipo, espaciotipo);
+
+    const tipoVehiculo = this.mapTipoVehiculo(vehiculoData.tipo);
+    const tarifaInicial = TARIFAS_POR_HORA[tipoVehiculo] ?? 2.0;
+
     const ticket = this.ticketRepository.create({
-      ...createTicketDto,
-      tipoVehiculo: this.mapTipoVehiculo(vehiculoData.tipo),
+      idEspacio: createTicketDto.idEspacio,
+      idUsuario: createTicketDto.idUsuario,
+      idVehiculo: createTicketDto.idVehiculo,
+      tipoVehiculo,
       ccPlaca: vehiculoData.placa,
       fechaHoraIngreso: new Date(createTicketDto.fechaHoraIngreso),
       fechaHoraSalida: createTicketDto.fechaHoraSalida
         ? new Date(createTicketDto.fechaHoraSalida)
         : undefined,
+      estadoTicket: createTicketDto.estadoTicket || EstadoTicket.ACTIVO,
+      idEmpleado: createTicketDto.idEmpleado,
+      valorRecaudado: createTicketDto.valorRecaudado ?? tarifaInicial,
     });
+
     const saved = await this.ticketRepository.save(ticket);
     this.sseService.emitEvent('espacio-ocupado', {
       idEspacio: saved.idEspacio,
       idTicket: saved.idTicket,
     });
     this.validationService.updateEspacioEstado(saved.idEspacio, 'OCUPADO');
+
+    this.eventPublisher.publish({
+      servicio: 'ms-tickets',
+      accion: 'CREATE',
+      entidad: 'TICKET',
+      datos: {
+        idTicket: saved.idTicket,
+        idEspacio: saved.idEspacio,
+        idVehiculo: saved.idVehiculo,
+        idUsuario: saved.idUsuario,
+        valorRecaudado: saved.valorRecaudado,
+        estado: saved.estadoTicket,
+      },
+      usuario: saved.idEmpleado || 'sistema',
+      ip: '127.0.0.1',
+    });
+
     return saved;
   }
 
   async findAll(): Promise<Ticket[]> {
-    return this.ticketRepository.find();
+    return this.ticketRepository.find({
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async findByUsuario(idUsuario: string): Promise<Ticket[]> {
+    return this.ticketRepository.find({
+      where: { idUsuario },
+      order: { createdAt: 'DESC' },
+    });
   }
 
   async findByVehiculo(idVehiculo: string): Promise<Ticket[]> {
     return this.ticketRepository.find({
       where: { idVehiculo },
+      order: { createdAt: 'DESC' },
     });
   }
 
@@ -92,28 +133,16 @@ export class TicketsService {
 
   async update(id: string, updateTicketDto: UpdateTicketDto): Promise<Ticket> {
     const ticket = await this.findOne(id);
-    await Promise.all([
-      updateTicketDto.idEspacio
-        ? this.validationService.validateEspacio(updateTicketDto.idEspacio)
-        : Promise.resolve(),
-      updateTicketDto.idUsuario
-        ? this.validationService.validateUsuario(updateTicketDto.idUsuario)
-        : Promise.resolve(),
-      updateTicketDto.idVehiculo
-        ? this.validationService.validateVehiculo(updateTicketDto.idVehiculo)
-        : Promise.resolve(),
-      updateTicketDto.idEmpleado
-        ? this.validationService.validateUsuario(updateTicketDto.idEmpleado)
-        : Promise.resolve(),
-    ]);
+
     if (updateTicketDto.estadoTicket) {
-      this.validarTransicion(ticket.estadoTicket, updateTicketDto.estadoTicket);
+      this.validarTransicion(
+        ticket.estadoTicket,
+        updateTicketDto.estadoTicket,
+      );
     }
+
     const updated = this.ticketRepository.merge(ticket, {
       ...updateTicketDto,
-      fechaHoraIngreso: updateTicketDto.fechaHoraIngreso
-        ? new Date(updateTicketDto.fechaHoraIngreso)
-        : ticket.fechaHoraIngreso,
       fechaHoraSalida: updateTicketDto.fechaHoraSalida
         ? new Date(updateTicketDto.fechaHoraSalida)
         : ticket.fechaHoraSalida,
@@ -126,7 +155,11 @@ export class TicketsService {
     await this.ticketRepository.remove(ticket);
   }
 
-  async cobrar(id: string, fechaHoraSalida?: string): Promise<Ticket> {
+  async cobrar(
+    id: string,
+    dto: CobrarTicketDto = {},
+    idRecaudador?: string,
+  ): Promise<Ticket> {
     const ticket = await this.findOne(id);
 
     if (ticket.estadoTicket !== EstadoTicket.ACTIVO) {
@@ -135,8 +168,10 @@ export class TicketsService {
       );
     }
 
-    const salida = fechaHoraSalida ? new Date(fechaHoraSalida) : new Date();
-    const ingreso = ticket.fechaHoraIngreso;
+    const salida = dto.fechaHoraSalida
+      ? new Date(dto.fechaHoraSalida)
+      : new Date();
+    const ingreso = new Date(ticket.fechaHoraIngreso);
     const diffMs = salida.getTime() - ingreso.getTime();
 
     if (diffMs <= 0) {
@@ -145,13 +180,24 @@ export class TicketsService {
       );
     }
 
-    const diffHoras = Math.ceil(diffMs / (1000 * 60 * 60));
+    const diffMinutos = Math.max(1, Math.floor(diffMs / (1000 * 60)));
     const tarifa = TARIFAS_POR_HORA[ticket.tipoVehiculo] ?? 2.0;
-    const valor = parseFloat((diffHoras * tarifa).toFixed(2));
+
+    const diffHoras = Math.max(1, Math.ceil(diffMinutos / 60));
+    const valorBase = diffHoras * tarifa;
+
+    const descuento = dto.descuento || 0;
+    const valorFinal = parseFloat(Math.max(0, valorBase - descuento).toFixed(2));
 
     ticket.fechaHoraSalida = salida;
     ticket.estadoTicket = EstadoTicket.PAGADO;
-    ticket.valorRecaudado = valor;
+    ticket.valorRecaudado = valorFinal;
+    ticket.metodoPago = dto.metodoPago || MetodoPago.EFECTIVO;
+    ticket.descuento = descuento;
+    ticket.observaciones = dto.observaciones || (null as any);
+    if (idRecaudador) {
+      ticket.idRecaudador = idRecaudador;
+    }
 
     const saved = await this.ticketRepository.save(ticket);
     this.sseService.emitEvent('espacio-disponible', {
@@ -159,6 +205,23 @@ export class TicketsService {
       idTicket: saved.idTicket,
     });
     this.validationService.updateEspacioEstado(saved.idEspacio, 'DISPONIBLE');
+
+    this.eventPublisher.publish({
+      servicio: 'ms-tickets',
+      accion: 'UPDATE',
+      entidad: 'COBRO',
+      datos: {
+        idTicket: saved.idTicket,
+        idEspacio: saved.idEspacio,
+        idVehiculo: saved.idVehiculo,
+        valorRecaudado: saved.valorRecaudado,
+        metodoPago: saved.metodoPago,
+        estado: saved.estadoTicket,
+      },
+      usuario: saved.idRecaudador || saved.idEmpleado || 'sistema',
+      ip: '127.0.0.1',
+    });
+
     return saved;
   }
 
@@ -178,6 +241,21 @@ export class TicketsService {
       idTicket: saved.idTicket,
     });
     this.validationService.updateEspacioEstado(saved.idEspacio, 'DISPONIBLE');
+
+    this.eventPublisher.publish({
+      servicio: 'ms-tickets',
+      accion: 'UPDATE',
+      entidad: 'ANULACION',
+      datos: {
+        idTicket: saved.idTicket,
+        idEspacio: saved.idEspacio,
+        idVehiculo: saved.idVehiculo,
+        estado: saved.estadoTicket,
+      },
+      usuario: saved.idEmpleado || 'sistema',
+      ip: '127.0.0.1',
+    });
+
     return saved;
   }
 }

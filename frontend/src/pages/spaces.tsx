@@ -186,7 +186,7 @@ export default function SpacesPage() {
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="tipo">Tipo *</Label>
-                    <Select value={form.tipo} onValueChange={(v) => set("tipo", v)}>
+                    <Select value={form.tipo} onValueChange={(v) => v && set("tipo", v)}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="AUTO">Auto</SelectItem>
@@ -199,7 +199,7 @@ export default function SpacesPage() {
 
                 <div className="space-y-1">
                   <Label htmlFor="idZona">Zona *</Label>
-                  <Select value={form.idZona} onValueChange={(v) => set("idZona", v)}>
+                  <Select value={form.idZona} onValueChange={(v) => v && set("idZona", v)}>
                     <SelectTrigger className="truncate">
                       {(() => {
                         if (!form.idZona) return <SelectValue placeholder="Seleccionar zona" />
@@ -230,7 +230,7 @@ export default function SpacesPage() {
 
                 <div className="space-y-1">
                   <Label htmlFor="estado">Estado inicial</Label>
-                  <Select value={form.estado || "DISPONIBLE"} onValueChange={(v) => set("estado", v)}>
+                  <Select value={form.estado || "DISPONIBLE"} onValueChange={(v) => v && set("estado", v)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="DISPONIBLE">Disponible</SelectItem>
@@ -275,7 +275,7 @@ export default function SpacesPage() {
             )}
           </div>
           <div className="grid grid-cols-2 sm:flex sm:flex-nowrap gap-2">
-            <Select value={filtroTipo} onValueChange={(v) => setFiltroTipo(v as TipoEspacio | "TODOS")}>
+            <Select value={filtroTipo} onValueChange={(v) => v && setFiltroTipo(v as TipoEspacio | "TODOS")}>
               <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Tipo" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="TODOS">Todos</SelectItem>
@@ -284,7 +284,7 @@ export default function SpacesPage() {
                 <SelectItem value="BUSETA">Buseta</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={filtroEstado} onValueChange={(v) => setFiltroEstado(v as EstadoEspacio | "TODOS")}>
+            <Select value={filtroEstado} onValueChange={(v) => v && setFiltroEstado(v as EstadoEspacio | "TODOS")}>
               <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Estado" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="TODOS">Todos</SelectItem>
@@ -293,7 +293,7 @@ export default function SpacesPage() {
                 <SelectItem value="INACTIVO">Inactivo</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={filtroZona} onValueChange={setFiltroZona}>
+            <Select value={filtroZona} onValueChange={(v) => v && setFiltroZona(v)}>
               <SelectTrigger className="sm:min-w-36 h-9 text-sm truncate">
                 {(() => {
                   if (filtroZona === "TODAS") return <SelectValue placeholder="Zona" />

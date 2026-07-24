@@ -17,6 +17,7 @@ import type { Request } from 'express';
 import { TicketsService } from './tickets.service';
 import { CreateTicketDto } from './dto/create-ticket.dto';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
+import { CobrarTicketDto } from './dto/cobrar-ticket.dto';
 import { Ticket } from './entities/ticket.entity';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -34,8 +35,16 @@ export class TicketsController {
   @ApiOperation({ summary: 'Crear un nuevo ticket (recaudador/admin)' })
   @ApiResponse({ status: 201, description: 'Ticket creado exitosamente', type: Ticket })
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
-  create(@Body() createTicketDto: CreateTicketDto): Promise<Ticket> {
-    return this.ticketsService.create(createTicketDto);
+  create(
+    @Body() createTicketDto: CreateTicketDto,
+    @Req() req?: Request & { user?: { idPerson?: string; sub?: string; idUsuario?: string } },
+  ): Promise<Ticket> {
+    const activeUserId = req?.user?.idPerson || req?.user?.sub || req?.user?.idUsuario;
+    const dto = {
+      ...createTicketDto,
+      idEmpleado: createTicketDto.idEmpleado || activeUserId || 'sistema',
+    };
+    return this.ticketsService.create(dto);
   }
 
   @Get()
@@ -100,9 +109,16 @@ export class TicketsController {
   @ApiResponse({ status: 404, description: 'Ticket no encontrado' })
   async cobrar(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('fechaHoraSalida') fechaHoraSalida?: string,
+    @Body() cobrarDto: CobrarTicketDto,
+    @Query('fechaHoraSalida') fechaHoraSalidaQuery?: string,
+    @Req() req?: Request & { user?: { idPerson?: string; sub?: string; idUsuario?: string } },
   ): Promise<Ticket> {
-    return this.ticketsService.cobrar(id, fechaHoraSalida || undefined);
+    const dto = {
+      ...cobrarDto,
+      fechaHoraSalida: cobrarDto?.fechaHoraSalida || fechaHoraSalidaQuery || undefined,
+    };
+    const idRecaudador = req?.user?.idPerson || req?.user?.sub || req?.user?.idUsuario || undefined;
+    return this.ticketsService.cobrar(id, dto, idRecaudador);
   }
 
   @Post(':id/anular')

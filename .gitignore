@@ -36,4 +36,15 @@ node_modules/
 dist/
 target/
 *.jar
+
+# Archivos locales de asistentes de IA
 .atl/
+.agents/
+.codex/
+.opencode/
+.gemini/
+.claude/
+.cursor/
+.cline/
+.roo/
+PRODUCT.md

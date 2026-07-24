@@ -179,7 +179,7 @@ export default function AssignmentsPage() {
                   <Label className="flex items-center gap-1.5">
                     <UserIcon className="h-3.5 w-3.5 text-muted-foreground" /> Propietario *
                   </Label>
-                  <Select value={selectedUser} onValueChange={(v) => { setSelectedUser(v); setFormErrors("") }}>
+                  <Select value={selectedUser} onValueChange={(v) => { if (v) { setSelectedUser(v); setFormErrors("") } }}>
                     <SelectTrigger className="w-full">
                       {(() => {
                         if (!selectedUser) return <SelectValue placeholder="Seleccionar propietario" />
@@ -205,7 +205,7 @@ export default function AssignmentsPage() {
                   <Label className="flex items-center gap-1.5">
                     <Car className="h-3.5 w-3.5 text-muted-foreground" /> Vehículo *
                   </Label>
-                  <Select value={selectedVehicle} onValueChange={(v) => { setSelectedVehicle(v); setFormErrors("") }}>
+                  <Select value={selectedVehicle} onValueChange={(v) => { if (v) { setSelectedVehicle(v); setFormErrors("") } }}>
                     <SelectTrigger className="w-full">
                       {(() => {
                         if (!selectedVehicle) return <SelectValue placeholder="Seleccionar vehículo" />

@@ -263,8 +263,11 @@ export const ticketsApi = {
     apiFetch<Ticket>("/api/tickets", { method: "POST", body: JSON.stringify(data) }),
   update: (id: string, data: Partial<Ticket>) =>
     apiFetch<Ticket>(`/api/tickets/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
-  cobrar: (id: string, fechaHoraSalida?: string) =>
-    apiFetch<Ticket>(`/api/tickets/${id}/cobrar${fechaHoraSalida ? `?fechaHoraSalida=${fechaHoraSalida}` : ""}`, { method: "POST" }),
+  cobrar: (id: string, payload?: CobrarTicketPayload) =>
+    apiFetch<Ticket>(`/api/tickets/${id}/cobrar`, {
+      method: "POST",
+      body: JSON.stringify(payload || {}),
+    }),
   anular: (id: string) =>
     apiFetch<Ticket>(`/api/tickets/${id}/anular`, { method: "POST" }),
   delete: (id: string) =>
@@ -289,5 +292,5 @@ export const trazabilidadApi = {
 import type {
   User, Role, UserRole, Person, Vehicle,
   Zona, ZonaPayload, Espacio, EspacioPayload,
-  Asignacion, Ticket, CreateTicketPayload, AuditEvent
+  Asignacion, Ticket, CreateTicketPayload, CobrarTicketPayload, AuditEvent
 } from "@/types"
