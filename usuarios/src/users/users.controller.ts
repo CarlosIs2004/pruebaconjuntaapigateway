@@ -62,8 +62,8 @@ export class UsersController {
   }
 
   @Get(':id')
-  @Roles('admin')
-  @ApiOperation({ summary: 'Obtener un usuario por ID' })
+  @Roles()
+  @ApiOperation({ summary: 'Obtener un usuario por ID (accesible entre servicios)' })
   @ApiResponse({
     status: 200,
     description: 'Usuario encontrado',
