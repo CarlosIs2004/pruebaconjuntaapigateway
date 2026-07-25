@@ -66,7 +66,7 @@ export class AsignacionesController {
 
   @Delete(':userId/:vehicleId')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin', 'root')
+  @Roles('admin', 'root', 'recaudador')
   @ApiOperation({ summary: 'Eliminar una asignación (admin/root)' })
   @ApiResponse({ status: 204, description: 'Asignación eliminada' })
   async remove(

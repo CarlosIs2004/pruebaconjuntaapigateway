@@ -69,7 +69,7 @@ export class VehiculosController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin', 'root')
+  @Roles('admin', 'root', 'recaudador')
   @ApiOperation({ summary: 'Eliminar un vehículo (admin/root)' })
   @ApiParam({ name: 'id', description: 'UUID del vehículo', example: '550e8400-e29b-41d4-a716-446655440000' })
   @ApiResponse({ status: 200, description: 'Vehículo eliminado' })
