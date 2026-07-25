@@ -18,11 +18,13 @@ export class AuditService {
     private auditRepo: Repository<EventoAuditoria>,
   ) {}
 
-  async create(dto: CreateAuditEventDto): Promise<EventoAuditoria> {
+  async create(dto: CreateAuditEventDto & { timestamp?: Date | string }): Promise<EventoAuditoria> {
+    const rawTime = dto.timestamp ? new Date(dto.timestamp) : new Date();
+    const eventTime = isNaN(rawTime.getTime()) ? new Date() : rawTime;
     const mewEvent = this.auditRepo.create({
       ...dto,
       username: dto.usuario,
-      timestamp: new Date(),
+      timestamp: eventTime,
     });
 
     return this.auditRepo.save(mewEvent);

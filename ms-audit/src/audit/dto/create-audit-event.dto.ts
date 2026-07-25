@@ -61,4 +61,7 @@ export class CreateAuditEventDto {
   @IsString()
   @MaxLength(50)
   mac?: string;
+
+  @IsOptional()
+  timestamp?: string;
 }

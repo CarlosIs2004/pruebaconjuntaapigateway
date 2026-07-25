@@ -1,4 +1,4 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity({name: 'evento_auditoria'})
 export class EventoAuditoria {
@@ -29,6 +29,6 @@ export class EventoAuditoria {
     @Column({type: 'varchar', length: 50, nullable: true})
     mac?: string;
 
-    @Column()
+    @CreateDateColumn({ type: 'timestamptz' })
     timestamp!: Date;
 }
