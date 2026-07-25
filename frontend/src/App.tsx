@@ -4,8 +4,6 @@ import AppLayout from "@/layouts/app-layout"
 import LoginPage from "@/pages/login"
 import RegisterPage from "@/pages/register"
 import DashboardPage from "@/pages/dashboard"
-import UsersPage from "@/pages/users"
-import RolesPage from "@/pages/roles"
 import PersonsPage from "@/pages/persons"
 import VehiclesPage from "@/pages/vehicles"
 import ZonesPage from "@/pages/zones"
@@ -40,8 +38,6 @@ export default function App() {
           <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
           <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
             <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="usuarios" element={<UsersPage />} />
-            <Route path="roles" element={<RolesPage />} />
             <Route path="personas" element={<PersonsPage />} />
             <Route path="vehiculos" element={<VehiclesPage />} />
             <Route path="zonas" element={<ZonesPage />} />

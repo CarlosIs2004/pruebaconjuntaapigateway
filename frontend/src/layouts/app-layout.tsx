@@ -8,15 +8,13 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
 import {
-  LayoutDashboard, Car, Users, Building2, TicketCheck, ClipboardList, LogOut, Menu, X, UserCircle, ShieldCheck,
+  LayoutDashboard, Car, Building2, TicketCheck, ClipboardList, LogOut, Menu, X, UserCircle,
 } from "lucide-react"
 import { Toaster } from "@/components/ui/sonner"
 import { cn } from "@/lib/utils"
 
 const navItems = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/usuarios", label: "Usuarios", icon: Users },
-  { to: "/roles", label: "Roles", icon: ShieldCheck },
   { to: "/personas", label: "Personas", icon: UserCircle },
   { to: "/vehiculos", label: "Vehículos", icon: Car },
   { to: "/zonas", label: "Zonas", icon: Building2 },

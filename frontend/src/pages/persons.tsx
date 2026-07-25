@@ -13,6 +13,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner"
 import { Plus, Loader2, Pencil, Trash2, AlertTriangle, Eye, UserIcon, Check } from "lucide-react"
 
+const getRoleBadgeColor = (roleName: string) => {
+  switch (roleName.toLowerCase()) {
+    case "admin":
+      return "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800"
+    case "root":
+      return "bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950 dark:text-purple-300 dark:border-purple-800"
+    case "recaudador":
+      return "bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800"
+    case "cliente":
+      return "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800"
+    default:
+      return "bg-muted text-muted-foreground border-border"
+  }
+}
+
 export default function PersonsPage() {
   const [persons, setPersons] = useState<Person[]>([])
   const [loading, setLoading] = useState(true)
@@ -20,12 +35,14 @@ export default function PersonsPage() {
   const [saving, setSaving] = useState(false)
   const [roles, setRoles] = useState<Role[]>([])
   const [selectedRoleId, setSelectedRoleId] = useState("")
+  const [personRoles, setPersonRoles] = useState<Record<string, { idRole: string; name: string }[]>>({})
 
   // Edit state
   const [editando, setEditando] = useState<Person | null>(null)
   const [editForm, setEditForm] = useState({
     firstName: "", lastName: "", middleName: "", dni: "", email: "", phone: "", nationality: "", address: "",
   })
+  const [editRoleId, setEditRoleId] = useState("")
   const [editSaving, setEditSaving] = useState(false)
 
   // Delete state
@@ -47,6 +64,23 @@ export default function PersonsPage() {
       ])
       setPersons(data || [])
       setRoles(rls || [])
+
+      if (data && data.length > 0) {
+        const rolesMap: Record<string, { idRole: string; name: string }[]> = {}
+        await Promise.allSettled(
+          data.map(async (p) => {
+            try {
+              const userRoles = await userRoleApi.getUserRoles(p.id)
+              if (Array.isArray(userRoles)) {
+                rolesMap[p.id] = userRoles
+                  .filter((ur) => ur.role)
+                  .map((ur) => ({ idRole: ur.idRole, name: ur.role!.name }))
+              }
+            } catch {}
+          })
+        )
+        setPersonRoles(rolesMap)
+      }
     } catch {
       toast.error("Error al cargar personas")
     } finally {
@@ -90,6 +124,7 @@ export default function PersonsPage() {
       nationality: p.nationality || "",
       address: p.address || "",
     })
+    setEditRoleId("")
     setEditando(p)
   }
 
@@ -102,8 +137,12 @@ export default function PersonsPage() {
     setEditSaving(true)
     try {
       await personsApi.update(editando.id, editForm)
+      if (editRoleId) {
+        await userRoleApi.assign(editando.id, editRoleId).catch(() => {})
+      }
       toast.success("Persona actualizada")
       setEditando(null)
+      setEditRoleId("")
       load()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error al actualizar")
@@ -238,21 +277,35 @@ export default function PersonsPage() {
                 <TableHead>Cédula</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Usuario</TableHead>
+                <TableHead>Rol(es)</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="w-24">Acción</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8">Cargando...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center py-8">Cargando...</TableCell></TableRow>
               ) : persons.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">Sin personas</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Sin personas</TableCell></TableRow>
               ) : persons.map((p) => (
                 <TableRow key={p.id} className="group">
                   <TableCell className="font-medium">{p.firstName} {p.lastName}</TableCell>
                   <TableCell>{p.dni}</TableCell>
                   <TableCell>{p.email}</TableCell>
                   <TableCell>{p.user?.username || "—"}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {personRoles[p.id] && personRoles[p.id].length > 0 ? (
+                        personRoles[p.id].map((r) => (
+                          <Badge key={r.idRole} variant="outline" className={getRoleBadgeColor(r.name)}>
+                            {r.name}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-muted-foreground text-xs">—</span>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell><Badge variant={p.active ? "default" : "secondary"}>{p.active ? "Activo" : "Inactivo"}</Badge></TableCell>
                   <TableCell>
                     <div className="flex gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">
@@ -365,6 +418,33 @@ export default function PersonsPage() {
                 </div>
               </div>
 
+              <div className="space-y-2">
+                <Label>Rol(es) asignados</Label>
+                <div className="flex flex-wrap gap-1">
+                  {personRoles[editando.id] && personRoles[editando.id].length > 0 ? (
+                    personRoles[editando.id].map((r) => (
+                      <Badge key={r.idRole} variant="outline" className={getRoleBadgeColor(r.name)}>
+                        {r.name}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-muted-foreground text-xs">Sin roles asignados</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Asignar rol adicional (opcional)</Label>
+                <Select value={editRoleId} onValueChange={(v) => v !== null && setEditRoleId(v)}>
+                  <SelectTrigger><SelectValue placeholder="Sin cambios" /></SelectTrigger>
+                  <SelectContent>
+                    {roles.filter((r) => r.active).map((r) => (
+                      <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setEditando(null)} disabled={editSaving}>Cancelar</Button>
                 <Button onClick={handleEdit} disabled={editSaving}>
@@ -412,6 +492,20 @@ export default function PersonsPage() {
                   <div>{viendo.address || "—"}</div>
                   <div><span className="text-muted-foreground">Usuario:</span></div>
                   <div>{viendo.user?.username || "—"}</div>
+                  <div><span className="text-muted-foreground">Rol(es):</span></div>
+                  <div>
+                    <div className="flex flex-wrap gap-1">
+                      {personRoles[viendo.id] && personRoles[viendo.id].length > 0 ? (
+                        personRoles[viendo.id].map((r) => (
+                          <Badge key={r.idRole} variant="outline" className={getRoleBadgeColor(r.name)}>
+                            {r.name}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-muted-foreground text-xs">—</span>
+                      )}
+                    </div>
+                  </div>
                   <div><span className="text-muted-foreground">Estado:</span></div>
                   <div><Badge variant={viendo.active ? "default" : "secondary"}>{viendo.active ? "Activo" : "Inactivo"}</Badge></div>
                 </div>
