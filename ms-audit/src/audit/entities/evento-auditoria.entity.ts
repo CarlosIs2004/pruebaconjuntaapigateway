@@ -29,6 +29,6 @@ export class EventoAuditoria {
     @Column({type: 'varchar', length: 50, nullable: true})
     mac?: string;
 
-    @CreateDateColumn({ type: 'timestamptz' })
+    @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
     timestamp!: Date;
 }

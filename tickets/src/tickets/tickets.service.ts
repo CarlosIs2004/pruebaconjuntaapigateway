@@ -220,6 +220,7 @@ export class TicketsService {
         estado: saved.estadoTicket,
       },
       usuario: activeUsername || saved.idRecaudador || saved.idEmpleado || 'sistema',
+      timestamp: new Date().toISOString(),
       ip: '127.0.0.1',
     });
 
@@ -254,6 +255,7 @@ export class TicketsService {
         estado: saved.estadoTicket,
       },
       usuario: activeUsername || saved.idEmpleado || 'sistema',
+      timestamp: new Date().toISOString(),
       ip: '127.0.0.1',
     });
 
