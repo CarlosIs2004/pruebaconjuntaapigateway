@@ -17,8 +17,6 @@ export enum TipoVehiculo {
   AUTO = 'auto',
   MOTO = 'moto',
   CAMIONETA = 'camioneta',
-  BUS = 'bus',
-  BICICLETA = 'bicicleta',
 }
 
 

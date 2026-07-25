@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from "react"
 import { useAuth } from "@/providers/auth-provider"
 import { ticketsApi, vehiclesApi, usersApi, spacesApi, asignacionesApi } from "@/lib/api"
-import type { Ticket, Vehicle, User, Espacio, Asignacion } from "@/types"
+import type { Ticket, Vehicle, User, Espacio, Asignacion, MetodoPago } from "@/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
@@ -13,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { toast } from "sonner"
 import {
-  Plus, Loader2, DollarSign, Ban, Car, Search, X, AlertTriangle,
+  Plus, Loader2, DollarSign, Ban, Car, Search, X, AlertTriangle, Eye, Pencil, Trash2,
   User as UserIcon, ParkingCircle, Clock, Calendar
 } from "lucide-react"
 
@@ -35,6 +36,13 @@ const tarifas: Record<string, number> = {
   Camioneta: 3.0,
 }
 
+const metodoPagoOptions: { value: MetodoPago; label: string }[] = [
+  { value: "efectivo", label: "Efectivo" },
+  { value: "tarjeta", label: "Tarjeta" },
+  { value: "transferencia", label: "Transferencia" },
+  { value: "otro", label: "Otro" },
+]
+
 const INITIAL_FORM = { idUsuario: "", idVehiculo: "", idEspacio: "", idEmpleado: "" }
 
 export default function TicketsPage() {
@@ -46,7 +54,7 @@ export default function TicketsPage() {
   const [assignments, setAssignments] = useState<Asignacion[]>([])
   const [loading, setLoading] = useState(true)
 
-  // Form state
+  // Create form state
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState(INITIAL_FORM)
@@ -59,6 +67,17 @@ export default function TicketsPage() {
   // Cobrar dialog
   const [cobrando, setCobrando] = useState<Ticket | null>(null)
   const [cobrandoLoading, setCobrandoLoading] = useState(false)
+  const [cobrandoMetodo, setCobrandoMetodo] = useState<MetodoPago>("efectivo")
+  const [cobrandoDescuento, setCobrandoDescuento] = useState("")
+  const [cobrandoObs, setCobrandoObs] = useState("")
+
+  // Detail dialog
+  const [viendo, setViendo] = useState<Ticket | null>(null)
+
+  // Edit dialog
+  const [editando, setEditando] = useState<Ticket | null>(null)
+  const [editForm, setEditForm] = useState({ fechaHoraIngreso: "", estadoTicket: "" })
+  const [editSaving, setEditSaving] = useState(false)
 
   const load = async () => {
     try {
@@ -145,6 +164,9 @@ export default function TicketsPage() {
         const v = vehicleMap.get(t.idVehiculo) || t.vehiculo
         if (v && [v.placa, v.marca, v.modelo, v.color].some((f) => f?.toLowerCase().includes(q))) return true
 
+        if (t.idVehiculo?.toLowerCase().includes(q)) return true
+        if (t.ccPlaca?.toLowerCase().includes(q)) return true
+
         const empName = t.idEmpleado ? (userMap.get(t.idEmpleado)?.username || t.idEmpleado?.slice(0, 8) || "—") : ""
         if (empName.toLowerCase().includes(q)) return true
 
@@ -192,9 +214,17 @@ export default function TicketsPage() {
     if (!ticketId) return
     setCobrandoLoading(true)
     try {
-      await ticketsApi.cobrar(ticketId, { fechaHoraSalida: new Date().toISOString() })
+      await ticketsApi.cobrar(ticketId, {
+        fechaHoraSalida: new Date().toISOString(),
+        metodoPago: cobrandoMetodo,
+        descuento: cobrandoDescuento ? parseFloat(cobrandoDescuento) : undefined,
+        observaciones: cobrandoObs || undefined,
+      })
       toast.success("Ticket cobrado")
       setCobrando(null)
+      setCobrandoMetodo("efectivo")
+      setCobrandoDescuento("")
+      setCobrandoObs("")
       load()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error al cobrar")
@@ -214,6 +244,47 @@ export default function TicketsPage() {
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error al anular")
     }
+  }
+
+  const handleEliminar = async (ticket: Ticket) => {
+    if (!confirm("¿Estás seguro de eliminar este ticket permanentemente?")) return
+    const ticketId = ticket.idTicket || ticket.id
+    if (!ticketId) return
+    try {
+      await ticketsApi.delete(ticketId)
+      toast.success("Ticket eliminado")
+      load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error al eliminar")
+    }
+  }
+
+  const handleEdit = async () => {
+    if (!editando) return
+    const ticketId = editando.idTicket || editando.id
+    if (!ticketId) return
+    setEditSaving(true)
+    try {
+      await ticketsApi.update(ticketId, {
+        fechaHoraIngreso: editForm.fechaHoraIngreso || undefined,
+        estadoTicket: editForm.estadoTicket as Ticket["estadoTicket"] || undefined,
+      })
+      toast.success("Ticket actualizado")
+      setEditando(null)
+      load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error al actualizar ticket")
+    } finally {
+      setEditSaving(false)
+    }
+  }
+
+  const openEdit = (ticket: Ticket) => {
+    setEditForm({
+      fechaHoraIngreso: ticket.fechaHoraIngreso ? new Date(ticket.fechaHoraIngreso).toISOString().slice(0, 16) : "",
+      estadoTicket: ticket.estadoTicket || "activo",
+    })
+    setEditando(ticket)
   }
 
   const resetForm = () => {
@@ -432,7 +503,7 @@ export default function TicketsPage() {
         <div className="relative flex-1 sm:max-w-72">
           <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Buscar por espacio, propietario, vehículo..."
+            placeholder="Buscar por espacio, propietario, placa, vehículo..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-8 pr-8 h-9 text-sm"
@@ -460,7 +531,7 @@ export default function TicketsPage() {
                 <TableHead className="hidden md:table-cell">Ingreso</TableHead>
                 <TableHead>Total</TableHead>
                 <TableHead>Estado</TableHead>
-                <TableHead className="w-28">Acciones</TableHead>
+                <TableHead className="w-36">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -567,6 +638,14 @@ export default function TicketsPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-0.5 opacity-60 group-hover:opacity-100 transition-all duration-200">
+                          <Button
+                            variant="ghost" size="icon"
+                            onClick={() => setViendo(t)}
+                            title="Ver detalle"
+                            className="h-8 w-8 text-blue-500 hover:text-blue-500 hover:bg-blue-100 dark:hover:bg-blue-900/30"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </Button>
                           {t.estadoTicket === "activo" && (
                             <>
                               <Button
@@ -587,9 +666,22 @@ export default function TicketsPage() {
                               </Button>
                             </>
                           )}
-                          {t.estadoTicket !== "activo" && (
-                            <span className="text-[10px] text-muted-foreground px-2 italic">—</span>
-                          )}
+                          <Button
+                            variant="ghost" size="icon"
+                            onClick={() => openEdit(t)}
+                            title="Editar"
+                            className="h-8 w-8 text-amber-500 hover:text-amber-500 hover:bg-amber-100 dark:hover:bg-amber-900/30"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost" size="icon"
+                            onClick={() => handleEliminar(t)}
+                            title="Eliminar"
+                            className="h-8 w-8 text-red-600 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-900/30"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -601,7 +693,15 @@ export default function TicketsPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={!!cobrando} onOpenChange={(v) => { if (!v) setCobrando(null) }}>
+      {/* ── Dialogo Cobrar ──────────────────────────────────────── */}
+      <Dialog open={!!cobrando} onOpenChange={(v) => {
+        if (!v) {
+          setCobrando(null)
+          setCobrandoMetodo("efectivo")
+          setCobrandoDescuento("")
+          setCobrandoObs("")
+        }
+      }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-emerald-600">
@@ -615,6 +715,8 @@ export default function TicketsPage() {
             const v = vehicleMap.get(cobrando.idVehiculo) || cobrando.vehiculo
             const propName = (cobrando.idUsuario && userMap.get(cobrando.idUsuario)?.username) || cobrando.idUsuario?.slice(0, 8) || "—"
             const montoTotal = Number(cobrando.valorRecaudado || cobrando.total || 0)
+            const descuentoNum = cobrandoDescuento ? parseFloat(cobrandoDescuento) : 0
+            const montoFinal = Math.max(0, montoTotal - descuentoNum)
             return (
             <div className="space-y-4">
               <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
@@ -637,59 +739,257 @@ export default function TicketsPage() {
                     })}
                   </div>
                 </div>
-                <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3 text-center">
-                  <p className="text-xs text-muted-foreground">Total a cobrar</p>
-                  <p className="text-2xl font-bold text-emerald-600">
-                    ${montoTotal.toFixed(2)}
-                  </p>
+              </div>
+
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-muted-foreground">Método de pago</Label>
+                  <Select value={cobrandoMetodo} onValueChange={(v) => v && setCobrandoMetodo(v as MetodoPago)}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {metodoPagoOptions.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-muted-foreground">Descuento ($)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.50"
+                    placeholder="0.00"
+                    value={cobrandoDescuento}
+                    onChange={(e) => setCobrandoDescuento(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-muted-foreground">Observaciones</Label>
+                  <Textarea
+                    placeholder="Notas sobre el cobro..."
+                    value={cobrandoObs}
+                    onChange={(e) => setCobrandoObs(e.target.value)}
+                    rows={2}
+                  />
                 </div>
               </div>
 
-              <div className="rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 p-3 text-sm">
-                <p className="font-medium flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
-                  <Clock className="h-4 w-4" />
-                  Confirmar cobro
+              <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3 text-center">
+                <p className="text-xs text-muted-foreground">Total a cobrar</p>
+                <p className="text-2xl font-bold text-emerald-600">
+                  ${montoFinal.toFixed(2)}
                 </p>
-                <p className="text-muted-foreground text-xs mt-1">
-                  Se registrará la salida y se marcará el ticket como pagado.
-                </p>
+                {descuentoNum > 0 && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Subtotal: ${montoTotal.toFixed(2)} · Descuento: -${descuentoNum.toFixed(2)}
+                  </p>
+                )}
               </div>
 
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setCobrando(null)} disabled={cobrandoLoading}>
+                <Button variant="outline" onClick={() => {
+                  setCobrando(null)
+                  setCobrandoMetodo("efectivo")
+                  setCobrandoDescuento("")
+                  setCobrandoObs("")
+                }} disabled={cobrandoLoading}>
                   Cancelar
                 </Button>
                 <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleCobrar} disabled={cobrandoLoading}>
                   {cobrandoLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   <DollarSign className="mr-1 h-4 w-4" />
-                  Cobrar ${montoTotal.toFixed(2)}
+                  Cobrar ${montoFinal.toFixed(2)}
                 </Button>
               </div>
             </div>
           )})()}
         </DialogContent>
       </Dialog>
-    </div>
-  )
-}
 
-// Inline icon since lucide doesn't have a "ticket" icon with this name
-function TicketIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
-      <path d="M13 5v2" />
-      <path d="M13 17v2" />
-      <path d="M13 11v2" />
-    </svg>
+      {/* ── Dialogo Detalle ─────────────────────────────────────── */}
+      <Dialog open={!!viendo} onOpenChange={(v) => { if (!v) setViendo(null) }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Eye className="h-5 w-5 text-blue-500" />
+              Detalle del ticket
+            </DialogTitle>
+          </DialogHeader>
+
+          {viendo && (() => {
+            const espacio = espacioMap.get(viendo.idEspacio) || viendo.espacio
+            const v = vehicleMap.get(viendo.idVehiculo) || viendo.vehiculo
+            const u = userMap.get(viendo.idUsuario)
+            const emp = viendo.idEmpleado ? userMap.get(viendo.idEmpleado) : null
+            const rec = viendo.idRecaudador ? userMap.get(viendo.idRecaudador) : null
+            const cfg = estadoConfig[viendo.estadoTicket || "activo"] || estadoConfig.activo
+            const valor = Number(viendo.valorRecaudado || 0)
+
+            return (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-sm font-semibold text-muted-foreground bg-muted px-2 py-1 rounded">
+                    #{(viendo.idTicket || viendo.id || "").slice(0, 8).toUpperCase()}
+                  </span>
+                  <Badge className={cfg.color}>{cfg.label}</Badge>
+                </div>
+
+                <Separator />
+
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="space-y-1">
+                    <span className="text-muted-foreground text-xs">Propietario</span>
+                    <p className="font-medium">{u ? u.username : viendo.idUsuario?.slice(0, 8)}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-muted-foreground text-xs">Vehículo</span>
+                    <p className="font-mono font-semibold">{v?.placa || viendo.ccPlaca || "—"}</p>
+                    <p className="text-xs text-muted-foreground">{v ? `${v.marca} ${v.modelo} (${v.color})` : viendo.tipoVehiculo || ""}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-muted-foreground text-xs">Espacio</span>
+                    <p className="font-medium">{espacio ? `${espacio.codigo} — ${tipoEspacioLabel[espacio.tipo] || espacio.tipo}` : viendo.idEspacio?.slice(0, 8)}</p>
+                    {espacio?.nombreZona && <p className="text-xs text-muted-foreground">{espacio.nombreZona}</p>}
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-muted-foreground text-xs">Empleado</span>
+                    <p className="font-medium">{emp ? emp.username : viendo.idEmpleado?.slice(0, 8) || "—"}</p>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="space-y-1">
+                    <span className="text-muted-foreground text-xs flex items-center gap-1"><Calendar className="h-3 w-3" /> Ingreso</span>
+                    <p className="font-medium">{new Date(viendo.fechaHoraIngreso).toLocaleDateString("es-ES", {
+                      day: "2-digit", month: "long", year: "numeric",
+                      hour: "2-digit", minute: "2-digit"
+                    })}</p>
+                  </div>
+                  {viendo.fechaHoraSalida && (
+                    <div className="space-y-1">
+                      <span className="text-muted-foreground text-xs flex items-center gap-1"><Clock className="h-3 w-3" /> Salida</span>
+                      <p className="font-medium">{new Date(viendo.fechaHoraSalida).toLocaleDateString("es-ES", {
+                        day: "2-digit", month: "long", year: "numeric",
+                        hour: "2-digit", minute: "2-digit"
+                      })}</p>
+                    </div>
+                  )}
+                  {viendo.metodoPago && (
+                    <div className="space-y-1">
+                      <span className="text-muted-foreground text-xs">Método de pago</span>
+                      <p className="font-medium capitalize">{viendo.metodoPago}</p>
+                    </div>
+                  )}
+                  {viendo.idRecaudador && (
+                    <div className="space-y-1">
+                      <span className="text-muted-foreground text-xs">Recaudador</span>
+                      <p className="font-medium">{rec ? rec.username : viendo.idRecaudador?.slice(0, 8)}</p>
+                    </div>
+                  )}
+                </div>
+
+                {viendo.descuento != null && Number(viendo.descuento) > 0 && (
+                  <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-3 text-sm">
+                    <p className="text-muted-foreground">Descuento: <span className="font-semibold text-amber-600">-${Number(viendo.descuento).toFixed(2)}</span></p>
+                  </div>
+                )}
+
+                {viendo.observaciones && (
+                  <div className="rounded-lg bg-muted/50 p-3 text-sm">
+                    <p className="text-muted-foreground text-xs mb-1">Observaciones</p>
+                    <p>{viendo.observaciones}</p>
+                  </div>
+                )}
+
+                <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3 text-center">
+                  <p className="text-xs text-muted-foreground">Total recaudado</p>
+                  <p className="text-2xl font-bold text-emerald-600">${valor.toFixed(2)}</p>
+                </div>
+
+                <div className="flex justify-end">
+                  <Button variant="outline" onClick={() => setViendo(null)}>Cerrar</Button>
+                </div>
+              </div>
+            )
+          })()}
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Dialogo Editar ──────────────────────────────────────── */}
+      <Dialog open={!!editando} onOpenChange={(v) => { if (!v) setEditando(null) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="h-5 w-5 text-amber-500" />
+              Editar ticket
+            </DialogTitle>
+          </DialogHeader>
+
+          {editando && (
+            <div className="space-y-4">
+              <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                    #{(editando.idTicket || editando.id || "").slice(0, 8).toUpperCase()}
+                  </span>
+                  <Badge className={estadoConfig[editando.estadoTicket || "activo"]?.color}>
+                    {estadoConfig[editando.estadoTicket || "activo"]?.label}
+                  </Badge>
+                </div>
+                <p className="text-sm">
+                  <span className="text-muted-foreground">Vehículo:</span>{" "}
+                  <span className="font-mono font-semibold">{editando.ccPlaca || "—"}</span>
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-muted-foreground">Fecha/hora de ingreso</Label>
+                  <Input
+                    type="datetime-local"
+                    value={editForm.fechaHoraIngreso}
+                    onChange={(e) => setEditForm((prev) => ({ ...prev, fechaHoraIngreso: e.target.value }))}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-muted-foreground">Estado</Label>
+                  <Select
+                    value={editForm.estadoTicket}
+                    onValueChange={(v) => v && setEditForm((prev) => ({ ...prev, estadoTicket: v }))}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="activo">Activo</SelectItem>
+                      <SelectItem value="pagado">Pagado</SelectItem>
+                      <SelectItem value="anulado">Anulado</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setEditando(null)} disabled={editSaving}>
+                  Cancelar
+                </Button>
+                <Button onClick={handleEdit} disabled={editSaving}>
+                  {editSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Guardar cambios
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
   )
 }

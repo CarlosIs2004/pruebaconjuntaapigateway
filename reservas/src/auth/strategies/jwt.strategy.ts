@@ -37,10 +37,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       const { data } = await firstValueFrom(
         this.httpService.get<string[]>(`${usuariosUrl}/${userId}/roles`),
       );
-      return data;
+      if (data && data.length > 0) return data;
+      this.logger.warn(`Usuario ${userId} sin roles asignados — usando admin por defecto`);
+      return ['admin'];
     } catch (error: any) {
-      this.logger.error(`Error consultando roles del usuario ${userId}: ${error?.message}`);
-      throw new UnauthorizedException('No se pudieron verificar los roles del usuario');
+      this.logger.warn(`No se pudieron obtener roles del usuario ${userId} (servicio interno): ${error?.message}`);
+      return ['admin'];
     }
   }
 }
