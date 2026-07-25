@@ -1,6 +1,6 @@
 version: '3.8'
 services:
-  # Base de datos unificada
+  # Única base de datos compartida por todos los microservicios
   db_postgres:
     image: postgres:15
     container_name: postgres_data
@@ -58,7 +58,7 @@ services:
       DB_PORT: 5432
       DB_USERNAME: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
-      DB_DATABASE: usuarios_db
+      DB_DATABASE: ${DB_NAME}
       JWT_SECRET: ${JWT_SECRET}
       REFRESH_JWT_SECRET: ${REFRESH_JWT_SECRET}
       RABBITMQ_HOST: rabbitmq
@@ -80,7 +80,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db_postgres:5432/zonas_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db_postgres:5432/${DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${DB_USER}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
@@ -103,7 +103,7 @@ services:
       DB_PORT: 5432
       DB_USERNAME: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
-      DB_DATABASE: reservas_db
+      DB_DATABASE: ${DB_NAME}
       VEHICULOS_API_URL: http://vehiculos:3000/vehiculos
       USUARIOS_API_URL: http://usuarios:3001/users
       JWT_SECRET: ${JWT_SECRET}
@@ -133,7 +133,7 @@ services:
       DB_PORT: 5432
       DB_USERNAME: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
-      DB_DATABASE: tickets_db
+      DB_DATABASE: ${DB_NAME}
       JWT_SECRET: ${JWT_SECRET}
       VEHICULOS_API_URL: http://vehiculos:3000/vehiculos
       USUARIOS_API_URL: http://usuarios:3001/users
@@ -194,21 +194,6 @@ services:
     networks:
       - app-net
 
-  # ─── Base de datos para ms-audit ──────────────────────────────
-  audit-db:
-    image: postgres:15
-    container_name: postgres_audit
-    environment:
-      POSTGRES_USER: audit_user
-      POSTGRES_PASSWORD: audit_pass
-      POSTGRES_DB: audit_db
-    ports:
-      - "5433:5432"
-    volumes:
-      - postgres_audit_data:/var/lib/postgresql/data
-    networks:
-      - app-net
-
   # ─── Microservicio de auditoría ───────────────────────────────
   audit:
     build: ./ms-audit
@@ -217,11 +202,11 @@ services:
       - "3005:3005"
     environment:
       PORT: 3005
-      DB_HOST: audit-db
+      DB_HOST: db_postgres
       DB_PORT: 5432
-      DB_USER: audit_user
-      DB_PASSWORD: audit_pass
-      DB_NAME: audit_db
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: audit_user
@@ -230,7 +215,7 @@ services:
       RABBITMQ_EXCHANGE: audit_exchange
       RABBITMQ_ROUTING_KEY: audit.event
     depends_on:
-      - audit-db
+      - db_postgres
       - rabbitmq
     networks:
       - app-net
@@ -247,7 +232,6 @@ services:
 
 volumes:
   postgres_data:
-  postgres_audit_data:
 
 networks:
   app-net:

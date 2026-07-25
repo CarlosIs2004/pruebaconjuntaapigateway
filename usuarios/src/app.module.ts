@@ -19,7 +19,7 @@ import { EventPublisherModule } from './common/event-publisher.module';
       port: Number(process.env.DB_PORT) || 5432,
       username: process.env.DB_USERNAME || 'postgres',
       password: process.env.DB_PASSWORD || 'postgres',
-      database: process.env.DB_DATABASE || 'usuarios_db',
+      database: process.env.DB_DATABASE || 'parqueadero_db',
       autoLoadEntities: true,
       synchronize: process.env.DB_SYNCHRONIZE === 'true' || true,
     }),

@@ -29,8 +29,8 @@ Proyecto estudiantil — Universidad de las Fuerzas Armadas ESPE.
               ┌─────▼──────┐       ┌───────▼─────┐   ┌────▼─────┐       │
               │  RabbitMQ  │       │ PostgreSQL  │   │ Ms-Audit │◄──────┘
               │  :5672     │       │ :5432       │   │ :3005    │
-              │  audit_queue│      │ (4 databases)│  │ (audit_db│
-              └────────────┘       └─────────────┘   │  :5433)  │
+              │  audit_queue│      │ (1 database) │  │            │
+              └────────────┘       └─────────────┘   │            │
                                                      └──────────┘
 ```
 
@@ -64,7 +64,6 @@ Proyecto estudiantil — Universidad de las Fuerzas Armadas ESPE.
 | Kong | 8000 | kong_gateway | Kong latest (DB-less) |
 | RabbitMQ | 5672 / 15672 | rabbitmq_audit | RabbitMQ 3-management |
 | PostgreSQL | 5432 | postgres_data | Postgres 15 |
-| PostgreSQL Audit | 5433 | postgres_audit | Postgres 15 |
 
 ---
 
@@ -384,7 +383,7 @@ Los microservicios `usuarios` y `vehiculos` publican eventos de auditoría a Rab
 |---|---|---|
 | `DB_USER` | — | Usuario PostgreSQL |
 | `DB_PASSWORD` | — | Contraseña PostgreSQL |
-| `DB_NAME` | — | Nombre base de datos principal |
+| `DB_NAME` | `parqueadero_db` | Nombre de la única base de datos compartida |
 | `JWT_SECRET` | `mi_clave_super_secreta_2024_para_jwt!` | Secreto JWT |
 | `REFRESH_JWT_SECRET` | `mi_refresh_secret_2024_para_jwt!` | Secreto refresh token |
 | `SERVICE_JWT_TOKEN` | (token pre-generado) | Token JWT para comunicación entre servicios |

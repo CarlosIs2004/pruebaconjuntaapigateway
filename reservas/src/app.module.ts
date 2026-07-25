@@ -15,7 +15,7 @@ import { AuthModule } from './auth/auth.module';
       port: Number(process.env.DB_PORT) || 5432,
       username: process.env.DB_USERNAME || 'admin',
       password: process.env.DB_PASSWORD || 'espe123',
-      database: process.env.DB_DATABASE || 'reservas_db',
+      database: process.env.DB_DATABASE || 'parqueadero_db',
       autoLoadEntities: true,
       synchronize: process.env.DB_SYNCHRONIZE === 'true' || true,
     }),
