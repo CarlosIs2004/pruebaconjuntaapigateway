@@ -29,10 +29,10 @@ services:
       DB_USUARIO: ${DB_USER}
       DB_CONTRASENA: ${DB_PASSWORD}
       DB_NOMBRE: ${DB_NAME}
-      JWT_SECRET: ${JWT_SECRET:-mi_clave_super_secreta_2024_para_jwt!}
+      JWT_SECRET: ${JWT_SECRET}
       USUARIOS_API_URL: http://usuarios:3001/users
       TICKETS_API_URL: http://tickets_app:3004/tickets
-      SERVICE_JWT_TOKEN: ${SERVICE_JWT_TOKEN:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMWQzNzg5My01NWU3LTQ4ZmQtYTE0OS1kOTNkNmFlNmI2NTEiLCJ1c2VybmFtZSI6InN2Y2ludGVybm8iLCJpYXQiOjE3ODQ1MTA5NzMsImV4cCI6MjEwMDA4Njk3M30.-1hWlbi_SlkC76T0hyS8cfqusfInHwbAYaiJqZusEzM}
+      SERVICE_JWT_TOKEN: ${SERVICE_JWT_TOKEN}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: audit_user
@@ -59,8 +59,8 @@ services:
       DB_USERNAME: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_DATABASE: usuarios_db
-      JWT_SECRET: ${JWT_SECRET:-mi_clave_super_secreta_2024_para_jwt!}
-      REFRESH_JWT_SECRET: ${REFRESH_JWT_SECRET:-mi_refresh_secret_2024_para_jwt!}
+      JWT_SECRET: ${JWT_SECRET}
+      REFRESH_JWT_SECRET: ${REFRESH_JWT_SECRET}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: audit_user
@@ -84,7 +84,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${DB_USER}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
-      JWT_SECRET: ${JWT_SECRET:-mi_clave_super_secreta_2024_para_jwt!}
+      JWT_SECRET: ${JWT_SECRET}
       USUARIOS_API_URL: http://usuarios:3001/users
     depends_on:
       - db_postgres
@@ -106,7 +106,7 @@ services:
       DB_DATABASE: reservas_db
       VEHICULOS_API_URL: http://vehiculos:3000/vehiculos
       USUARIOS_API_URL: http://usuarios:3001/users
-      JWT_SECRET: ${JWT_SECRET:-mi_clave_super_secreta_2024_para_jwt!}
+      JWT_SECRET: ${JWT_SECRET}
     depends_on:
       - db_postgres
     networks:
@@ -134,11 +134,11 @@ services:
       DB_USERNAME: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_DATABASE: tickets_db
-      JWT_SECRET: ${JWT_SECRET:-mi_clave_super_secreta_2024_para_jwt!}
+      JWT_SECRET: ${JWT_SECRET}
       VEHICULOS_API_URL: http://vehiculos:3000/vehiculos
       USUARIOS_API_URL: http://usuarios:3001/users
       ESPACIOS_API_URL: http://zonas:8080/api/v1/espacios
-      SERVICE_JWT_TOKEN: ${SERVICE_JWT_TOKEN:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMWQzNzg5My01NWU3LTQ4ZmQtYTE0OS1kOTNkNmFlNmI2NTEiLCJ1c2VybmFtZSI6InN2Y2ludGVybm8iLCJpYXQiOjE3ODQ1MTA5NzMsImV4cCI6MjEwMDA4Njk3M30.-1hWlbi_SlkC76T0hyS8cfqusfInHwbAYaiJqZusEzM}
+      SERVICE_JWT_TOKEN: ${SERVICE_JWT_TOKEN}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: audit_user
