@@ -149,6 +149,12 @@ public class EspacioServicioImpl implements EspacioServicio{
                     HttpStatus.CONFLICT,
                     "El espacio ya se encuentra inactivo.");
         }
+
+        if (espacio.getEstado() == EstadoEspacio.OCUPADO) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No se puede eliminar ni inactivar un espacio que se encuentra ocupado.");
+        }
  
         espacio.setActivo(false);
         espacio.setEstado(EstadoEspacio.INACTIVO);
@@ -169,6 +175,12 @@ public class EspacioServicioImpl implements EspacioServicio{
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "El estado es obligatorio.");
+        }
+
+        if (espacio.getEstado() == EstadoEspacio.OCUPADO && estado == EstadoEspacio.INACTIVO) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No se puede inactivar un espacio que se encuentra ocupado por un ticket activo.");
         }
 
         if (estado == EstadoEspacio.DISPONIBLE && espacio.getZona().getEstado() != 1) {

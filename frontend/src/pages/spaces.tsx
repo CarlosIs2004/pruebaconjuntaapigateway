@@ -234,7 +234,6 @@ export default function SpacesPage() {
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="DISPONIBLE">Disponible</SelectItem>
-                      <SelectItem value="OCUPADO">Ocupado</SelectItem>
                       <SelectItem value="INACTIVO">Inactivo</SelectItem>
                     </SelectContent>
                   </Select>
@@ -424,6 +423,7 @@ export default function SpacesPage() {
                         <div className="flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-all duration-200">
                           <Select
                             value={esp.estado}
+                            disabled={esp.estado === "OCUPADO"}
                             onValueChange={(v) => v !== esp.estado && handleEstadoChange(esp, v as EstadoEspacio)}
                           >
                             <SelectTrigger className="h-8 w-[120px] text-xs">
@@ -431,15 +431,18 @@ export default function SpacesPage() {
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="DISPONIBLE">Disponible</SelectItem>
-                              <SelectItem value="OCUPADO">Ocupado</SelectItem>
                               <SelectItem value="INACTIVO">Inactivo</SelectItem>
+                              {esp.estado === "OCUPADO" && (
+                                <SelectItem value="OCUPADO">Ocupado</SelectItem>
+                              )}
                             </SelectContent>
                           </Select>
                           <Button
                             variant="ghost" size="icon"
                             onClick={() => setDeleting(esp)}
-                            title="Eliminar"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            disabled={esp.estado === "OCUPADO"}
+                            title={esp.estado === "OCUPADO" ? "No se puede eliminar un espacio ocupado" : "Eliminar"}
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-40"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
