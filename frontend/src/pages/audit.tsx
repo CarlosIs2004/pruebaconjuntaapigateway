@@ -204,9 +204,12 @@ export default function AuditPage() {
                         <Calendar className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0" />
                         <span>
                           {(() => {
-                            const datosObj = typeof ev.datos === "object" && ev.datos !== null ? ev.datos : {}
-                            const raw = datosObj.fechaHoraSalida || datosObj.fechaHoraIngreso || datosObj.fecha || ev.timestamp || ev.fecha || ev.createdAt
-                            if (!raw) return "Sin fecha"
+                            const datosObj: Record<string, any> = typeof ev.datos === "object" && ev.datos !== null ? ev.datos : {}
+                            const isUpdate = ev.accion === "UPDATE" || ev.accion === "DELETE" || ev.accion === "PATCH"
+                            const raw: any = isUpdate
+                              ? (datosObj.fechaModificacion || datosObj.fechaHoraSalida || datosObj.fechaMod || datosObj.updatedAt || ev.timestamp || ev.createdAt)
+                              : (datosObj.fechaHoraIngreso || datosObj.fechaCreacion || datosObj.createdAt || ev.timestamp)
+                            if (!raw || typeof raw === "object") return "Sin fecha"
                             const d = new Date(raw)
                             return isNaN(d.getTime()) ? "Fecha inválida" : d.toLocaleString("es-EC", {
                               day: "2-digit",
