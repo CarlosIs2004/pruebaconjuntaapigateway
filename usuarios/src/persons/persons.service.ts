@@ -1,6 +1,6 @@
 import { Injectable, Inject, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { Person } from './entities/person.entity';
 import { UpdatePersonDto } from './dto/update-person.dto';
@@ -17,7 +17,19 @@ export class PersonsService implements IPersonsService {
     @Inject('IUsersService')
     private usersService: IUsersService,
     private eventPublisher: EventPublisher,
+    private dataSource: DataSource,
   ) {}
+
+  private async validateNotAssigned(id: string) {
+    const resAsignacion = await this.dataSource.query('SELECT COUNT(*) as count FROM asignaciones WHERE user_id = $1 AND active = true', [id]);
+    if (parseInt(resAsignacion[0].count) > 0) {
+      throw new ConflictException('No se puede eliminar o desactivar la persona porque tiene un vehículo asignado.');
+    }
+    const resTicket = await this.dataSource.query('SELECT COUNT(*) as count FROM tickets WHERE id_usuario = $1 AND estado_ticket = $2', [id, 'activo']);
+    if (parseInt(resTicket[0].count) > 0) {
+      throw new ConflictException('No se puede eliminar o desactivar la persona porque tiene un ticket activo.');
+    }
+  }
 
   async findAll(): Promise<Person[]> {
     return this.personsRepository.find({ relations: { user: true } });
@@ -95,6 +107,8 @@ export class PersonsService implements IPersonsService {
       } catch {
         // User might not exist, skip
       }
+    } else if (updatePersonDto.active === false) {
+      await this.validateNotAssigned(id);
     }
 
     if (updatePersonDto.username || updatePersonDto.password) {
@@ -166,6 +180,7 @@ export class PersonsService implements IPersonsService {
   }
 
   async softDelete(id: string, ip?: string, mac?: string, usuario?: string, rol?: string): Promise<void> {
+    await this.validateNotAssigned(id);
     const person = await this.findOne(id);
     person.active = false;
     await this.personsRepository.save(person);
@@ -183,6 +198,7 @@ export class PersonsService implements IPersonsService {
   }
 
   async hardDelete(id: string, ip?: string, mac?: string, usuario?: string, rol?: string): Promise<void> {
+    await this.validateNotAssigned(id);
     const person = await this.personsRepository.findOne({
       where: { id },
       relations: { user: true },

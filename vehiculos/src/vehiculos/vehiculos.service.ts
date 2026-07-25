@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { CreateVehiculoDto } from './dto/create-vehiculo.dto';
 import { UpdateVehiculoDto } from './dto/update-vehiculo.dto';
 import { Vehiculo } from './entities/vehiculo.entity';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FactoryVehiculos } from './factory/factory.vehiculo';
 import { AuditEvent, EventPublisher } from './event-publisher.service';
@@ -20,6 +20,7 @@ export class VehiculosService {
     private readonly eventPublisher: EventPublisher,
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
+    private readonly dataSource: DataSource,
   ){}
 
   private get ticketsApiUrl(): string {
@@ -114,6 +115,11 @@ export class VehiculosService {
 
   async remove(id: string, ip?: string, mac?: string, usuario?: string, rol?: string): Promise<void> {
     const vehiculo = await this.findOne(id);
+
+    const resAsignacion = await this.dataSource.query('SELECT COUNT(*) as count FROM asignaciones WHERE vehicle_id = $1 AND active = true', [id]);
+    if (parseInt(resAsignacion[0].count) > 0) {
+      throw new ConflictException('No se puede eliminar el vehículo porque tiene una asignación activa a un propietario.');
+    }
 
     try {
       const url = `${this.ticketsApiUrl}/vehiculo/${id}`;
