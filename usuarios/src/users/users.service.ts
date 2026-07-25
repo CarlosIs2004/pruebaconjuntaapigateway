@@ -127,7 +127,8 @@ export class UsersService implements IUsersService {
   }
 
   async softDelete(id: string, ip?: string, mac?: string, usuario?: string, rol?: string): Promise<void> {
-    const user = await this.findOne(id);
+    const user = await this.usersRepository.findOne({ where: { idPerson: id } });
+    if (!user) return;
     await this.update(id, { active: false });
     this.eventPublisher.publish({
       servicio: 'ms-usuarios',
@@ -142,7 +143,9 @@ export class UsersService implements IUsersService {
   }
 
   async hardDelete(id: string, ip?: string, mac?: string, usuario?: string, rol?: string): Promise<void> {
-    const user = await this.findOne(id);
+    const user = await this.usersRepository.findOne({ where: { idPerson: id } });
+    if (!user) return;
+    await this.userRoleRepository.delete({ idUser: id });
     await this.usersRepository.remove(user);
     this.eventPublisher.publish({
       servicio: 'ms-usuarios',

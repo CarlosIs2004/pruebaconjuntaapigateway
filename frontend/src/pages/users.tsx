@@ -1,50 +1,48 @@
 import { useState, useEffect, useMemo } from "react"
-import { usersApi, asignacionesApi } from "@/lib/api"
-import type { User, Asignacion } from "@/types"
+import { usersApi, asignacionesApi, rolesApi, userRoleApi } from "@/lib/api"
+import type { User, Asignacion, Role, UserRole } from "@/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { toast } from "sonner"
-import { Plus, Trash2, Loader2, AlertTriangle, Car, UserIcon, Search, X } from "lucide-react"
-import { useForm } from "@conform-to/react"
-import { parseWithZod } from "@conform-to/zod"
-import { z } from "zod"
-
-const schema = z.object({
-  idPerson: z.string().uuid("UUID inválido"),
-  username: z.string().min(4, "Mínimo 4 caracteres").max(15, "Máximo 15").regex(/^[a-zA-Z0-9_]+$/, "Solo letras, números y _"),
-  password: z.string().min(11, "Mínimo 11 caracteres").max(255),
-})
+import { Trash2, Loader2, AlertTriangle, UserIcon, Search, X, Pencil, Eye, Plus, Check } from "lucide-react"
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
-  const [open, setOpen] = useState(false)
-  const [saving, setSaving] = useState(false)
   const [assignments, setAssignments] = useState<Asignacion[]>([])
   const [deleting, setDeleting] = useState<User | null>(null)
   const [deletingLoading, setDeletingLoading] = useState(false)
 
-  const [form, fields] = useForm({
-    onValidate({ formData }) {
-      return parseWithZod(formData, { schema })
-    },
-  })
+  // Edit state
+  const [editando, setEditando] = useState<User | null>(null)
+  const [editUsername, setEditUsername] = useState("")
+  const [editPassword, setEditPassword] = useState("")
+  const [editSaving, setEditSaving] = useState(false)
+  const [viendo, setViendo] = useState<User | null>(null)
+  const [viendoRoles, setVienRoles] = useState<UserRole[]>([])
+  const [roles, setRoles] = useState<Role[]>([])
+  const [asignandoRol, setAsignandoRol] = useState<User | null>(null)
+  const [selectedRoleId, setSelectedRoleId] = useState("")
+  const [desasignandoRol, setDesasignandoRol] = useState<{ userId: string; roleId: string } | null>(null)
 
   const load = async () => {
     try {
-      const [data, asigs] = await Promise.all([
+      const [data, asigs, rls] = await Promise.all([
         usersApi.list(),
         asignacionesApi.list().catch(() => []),
+        rolesApi.list().catch(() => []),
       ])
       setUsers(data || [])
       setAssignments(asigs || [])
+      setRoles(rls || [])
     } catch {
       toast.error("Error al cargar usuarios")
     } finally {
@@ -107,20 +105,67 @@ export default function UsersPage() {
     }
   }
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const formData = new FormData(e.currentTarget)
-    const data = Object.fromEntries(formData)
-    setSaving(true)
+  const handleEdit = async () => {
+    if (!editando) return
+    if (!editUsername.trim()) { toast.error("El usuario es requerido"); return }
+    setEditSaving(true)
     try {
-      await usersApi.create(data as Partial<User>)
-      toast.success("Usuario creado")
-      setOpen(false)
+      const payload: Record<string, unknown> = { username: editUsername.trim() }
+      if (editPassword.trim()) payload.password = editPassword.trim()
+      await usersApi.update(editando.idPerson, payload)
+      toast.success("Usuario actualizado")
+      setEditando(null)
       load()
-    } catch {
-      toast.error("Error al guardar")
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error al actualizar")
     } finally {
-      setSaving(false)
+      setEditSaving(false)
+    }
+  }
+
+  const handleActivar = async (u: User) => {
+    try {
+      await usersApi.update(u.idPerson, { active: true } as Partial<User>)
+      toast.success("Usuario activado")
+      load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error al activar")
+    }
+  }
+
+  const loadUserRoles = async (userId: string) => {
+    try {
+      const data = await userRoleApi.getUserRoles(userId)
+      setVienRoles(data || [])
+    } catch {
+      setVienRoles([])
+    }
+  }
+
+  const handleAsignarRol = async () => {
+    if (!asignandoRol || !selectedRoleId) return
+    try {
+      await userRoleApi.assign(asignandoRol.idPerson, selectedRoleId)
+      toast.success("Rol asignado")
+      setAsignandoRol(null)
+      setSelectedRoleId("")
+      loadUserRoles(asignandoRol.idPerson)
+      load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error al asignar")
+    }
+  }
+
+  const handleDesasignarRol = async () => {
+    if (!desasignandoRol) return
+    try {
+      await userRoleApi.remove(desasignandoRol.userId, desasignandoRol.roleId)
+      toast.success("Rol removido")
+      setDesasignandoRol(null)
+      if (viendo) loadUserRoles(viendo.idPerson)
+      load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error al remover")
     }
   }
 
@@ -128,33 +173,6 @@ export default function UsersPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Usuarios</h1>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger render={<Button><Plus className="mr-2 h-4 w-4" /> Nuevo</Button>} />
-          <DialogContent>
-            <DialogHeader><DialogTitle>Nuevo Usuario</DialogTitle></DialogHeader>
-            <form id={form.id} onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="idPerson">ID Persona (UUID)</Label>
-                <Input id="idPerson" name="idPerson" placeholder="550e8400-e29b-41d4-a716-446655440000" required />
-                {fields.idPerson?.errors && <p className="text-sm text-destructive">{fields.idPerson.errors}</p>}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="username">Usuario (4-15 caracteres)</Label>
-                <Input id="username" name="username" required />
-                {fields.username?.errors && <p className="text-sm text-destructive">{fields.username.errors}</p>}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Contraseña (mín. 11 caracteres)</Label>
-                <Input id="password" name="password" type="password" required />
-                {fields.password?.errors && <p className="text-sm text-destructive">{fields.password.errors}</p>}
-              </div>
-              <Button type="submit" disabled={saving}>
-                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Crear
-              </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
       </div>
 
       {/* Search */}
@@ -186,7 +204,7 @@ export default function UsersPage() {
                 <TableHead>Estado</TableHead>
                 <TableHead>Último Login</TableHead>
                 <TableHead>Creado</TableHead>
-                <TableHead className="w-20">Acción</TableHead>
+                <TableHead className="w-24">Acción</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -219,12 +237,43 @@ export default function UsersPage() {
                     <div className="flex gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">
                       <Button
                         variant="ghost" size="icon"
-                        onClick={() => setDeleting(u)}
-                        title="Eliminar"
-                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                        onClick={() => { setViendo(u); loadUserRoles(u.idPerson) }}
+                        title="Ver detalle"
+                        className="h-8 w-8 text-sky-500 hover:text-sky-500 hover:bg-sky-100 dark:hover:bg-sky-900/30"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Eye className="h-3.5 w-3.5" />
                       </Button>
+                      <Button
+                        variant="ghost" size="icon"
+                        onClick={() => {
+                          setEditando(u)
+                          setEditUsername(u.username)
+                          setEditPassword("")
+                        }}
+                        title="Editar"
+                        className="h-8 w-8 text-amber-500 hover:text-amber-500 hover:bg-amber-100 dark:hover:bg-amber-900/30"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      {u.active ? (
+                        <Button
+                          variant="ghost" size="icon"
+                          onClick={() => setDeleting(u)}
+                          title="Eliminar"
+                          className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost" size="icon"
+                          onClick={() => handleActivar(u)}
+                          title="Activar"
+                          className="h-8 w-8 text-green-500 hover:text-green-500 hover:bg-green-100 dark:hover:bg-green-900/30"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -233,6 +282,153 @@ export default function UsersPage() {
           </Table>
         </CardContent>
       </Card>
+
+      {/* Edit dialog */}
+      <Dialog open={!!editando} onOpenChange={(v) => { if (!v) setEditando(null) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="h-5 w-5 text-amber-500" />
+              Editar usuario
+            </DialogTitle>
+          </DialogHeader>
+          {editando && (
+            <div className="space-y-4">
+              <div className="rounded-lg border bg-muted/30 p-4">
+                <p className="text-sm"><span className="text-muted-foreground">ID:</span> <span className="font-mono text-xs">{editando.idPerson}</span></p>
+                <p className="text-sm mt-1"><span className="text-muted-foreground">Estado:</span>{" "}
+                  <Badge variant={editando.active ? "default" : "secondary"} className="ml-1">
+                    {editando.active ? "Activo" : "Inactivo"}
+                  </Badge>
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label>Usuario</Label>
+                <Input value={editUsername} onChange={(e) => setEditUsername(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Nueva contraseña (dejar vacío para no cambiar)</Label>
+                <Input type="password" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} placeholder="Mín. 11 caracteres" />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setEditando(null)} disabled={editSaving}>Cancelar</Button>
+                <Button onClick={handleEdit} disabled={editSaving}>
+                  {editSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Guardar
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* View dialog */}
+      <Dialog open={!!viendo} onOpenChange={(v) => { if (!v) setViendo(null) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Eye className="h-5 w-5 text-sky-500" />
+              Detalle del usuario
+            </DialogTitle>
+          </DialogHeader>
+          {viendo && (
+            <div className="space-y-3">
+              <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-200">
+                    <UserIcon className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="font-semibold">{viendo.username}</p>
+                    <p className="text-xs text-muted-foreground font-mono">{viendo.idPerson}</p>
+                  </div>
+                </div>
+                <Separator />
+                <div className="grid grid-cols-2 gap-y-2 text-sm">
+                  <div><span className="text-muted-foreground">Estado:</span></div>
+                  <div><Badge variant={viendo.active ? "default" : "secondary"}>{viendo.active ? "Activo" : "Inactivo"}</Badge></div>
+                  <div><span className="text-muted-foreground">Último login:</span></div>
+                  <div>{viendo.lastLogin ? new Date(viendo.lastLogin).toLocaleString() : "—"}</div>
+                  <div><span className="text-muted-foreground">Creado:</span></div>
+                  <div>{new Date(viendo.createdAt).toLocaleDateString("es-ES")}</div>
+                  <div><span className="text-muted-foreground">Roles:</span></div>
+                  <div className="flex flex-wrap gap-1">
+                    {viendoRoles.length === 0 ? (
+                      <span className="text-xs text-muted-foreground">Sin roles</span>
+                    ) : (
+                      viendoRoles.map((ur) => (
+                        <Badge key={ur.idRole} variant="outline">{ur.role?.name || ur.idRole}</Badge>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <Separator className="my-3" />
+
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Gestionar roles</span>
+                  <Button variant="outline" size="sm" onClick={() => { setAsignandoRol(viendo); setSelectedRoleId("") }}>
+                    <Plus className="mr-1 h-3 w-3" /> Asignar
+                  </Button>
+                </div>
+                {viendoRoles.map((ur) => (
+                  <div key={ur.idRole} className="flex items-center justify-between text-sm bg-muted/30 rounded px-3 py-2">
+                    <Badge variant="outline">{ur.role?.name || ur.idRole}</Badge>
+                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setDesasignandoRol({ userId: ur.idUser, roleId: ur.idRole })}>
+                      <X className="h-3 w-3 text-destructive" />
+                    </Button>
+                  </div>
+                ))}
+
+              </div>
+              <div className="flex justify-end">
+                <Button variant="outline" onClick={() => setViendo(null)}>Cerrar</Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign role dialog */}
+      <Dialog open={!!asignandoRol} onOpenChange={(v) => { if (!v) { setAsignandoRol(null); setSelectedRoleId("") } }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Asignar rol a {asignandoRol?.username}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedRoleId} onValueChange={(v) => v !== null && setSelectedRoleId(v)}>
+              <SelectTrigger><SelectValue placeholder="Seleccionar rol" /></SelectTrigger>
+              <SelectContent>
+                {roles.filter((r) => r.active && !viendoRoles.some((ur) => ur.idRole === r.id)).map((r) => (
+                  <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button onClick={handleAsignarRol} disabled={!selectedRoleId} className="w-full">
+              Asignar
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Unassign role confirmation */}
+      <Dialog open={!!desasignandoRol} onOpenChange={(v) => { if (!v) setDesasignandoRol(null) }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              Remover rol
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            ¿Estás seguro de remover este rol del usuario?
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setDesasignandoRol(null)}>Cancelar</Button>
+            <Button variant="destructive" onClick={handleDesasignarRol}>Remover</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete dialog */}
       <Dialog open={!!deleting} onOpenChange={(v) => { if (!v) setDeleting(null) }}>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react"
 import { rolesApi, userRoleApi, usersApi } from "@/lib/api"
-import type { Role, User } from "@/types"
+import type { Role, User, UserRole } from "@/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
-import { Plus, Pencil, Trash2, Loader2, Link2, Unlink } from "lucide-react"
+import { Plus, Pencil, Trash2, Loader2, Link2, Unlink, Users, AlertTriangle } from "lucide-react"
 
 export default function RolesPage() {
   const [roles, setRoles] = useState<Role[]>([])
@@ -22,6 +22,12 @@ export default function RolesPage() {
   const [saving, setSaving] = useState(false)
   const [selectedUserId, setSelectedUserId] = useState("")
   const [selectedRoleId, setSelectedRoleId] = useState("")
+
+  // Role users view state
+  const [viendoRol, setViendoRol] = useState<Role | null>(null)
+  const [usuariosRol, setUsuariosRol] = useState<UserRole[]>([])
+  const [viendoLoading, setViendoLoading] = useState(false)
+  const [desasignando, setDesasignando] = useState<{ userId: string; roleId: string } | null>(null)
 
   const load = async () => {
     try {
@@ -60,6 +66,19 @@ export default function RolesPage() {
     }
   }
 
+  const loadRoleUsers = async (role: Role) => {
+    setViendoRol(role)
+    setViendoLoading(true)
+    try {
+      const data = await userRoleApi.getRoleUsers(role.id)
+      setUsuariosRol(data || [])
+    } catch {
+      toast.error("Error al cargar usuarios del rol")
+    } finally {
+      setViendoLoading(false)
+    }
+  }
+
   const handleDelete = async (id: string) => {
     if (!confirm("¿Eliminar rol?")) return
     try {
@@ -87,14 +106,15 @@ export default function RolesPage() {
     }
   }
 
-  const handleUnassign = async (userId: string, roleId: string) => {
-    if (!confirm("¿Remover asignación?")) return
+  const handleUnassign = async () => {
+    if (!desasignando) return
     try {
-      await userRoleApi.remove(userId, roleId)
+      await userRoleApi.remove(desasignando.userId, desasignando.roleId)
       toast.success("Asignación removida")
-      load()
-    } catch {
-      toast.error("Error al remover")
+      setDesasignando(null)
+      if (viendoRol) loadRoleUsers(viendoRol)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error al remover")
     }
   }
 
@@ -184,6 +204,9 @@ export default function RolesPage() {
                   <TableCell><Badge variant={r.active ? "default" : "secondary"}>{r.active ? "Activo" : "Inactivo"}</Badge></TableCell>
                   <TableCell>
                     <div className="flex gap-1">
+                      <Button variant="ghost" size="icon" onClick={() => loadRoleUsers(r)} title="Ver usuarios">
+                        <Users className="h-4 w-4" />
+                      </Button>
                       <Button variant="ghost" size="icon" onClick={() => { setEditing(r); setOpenRole(true) }}>
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -198,6 +221,56 @@ export default function RolesPage() {
           </Table>
         </CardContent>
       </Card>
+
+      {/* View role users dialog */}
+      <Dialog open={!!viendoRol} onOpenChange={(v) => { if (!v) { setViendoRol(null); setUsuariosRol([]) } }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-sky-500" />
+              Usuarios con rol: {viendoRol?.name}
+            </DialogTitle>
+          </DialogHeader>
+          {viendoLoading ? (
+            <div className="text-center py-8"><Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground" /></div>
+          ) : usuariosRol.length === 0 ? (
+            <p className="text-center py-8 text-muted-foreground">No hay usuarios con este rol</p>
+          ) : (
+            <div className="space-y-2">
+              {usuariosRol.map((ur) => (
+                <div key={`${ur.idUser}-${ur.idRole}`} className="flex items-center justify-between rounded-lg border p-3">
+                  <div>
+                    <p className="font-medium">{ur.user?.username || ur.idUser}</p>
+                    <p className="text-xs text-muted-foreground font-mono">{ur.idUser}</p>
+                  </div>
+                  <Button variant="ghost" size="icon" onClick={() => setDesasignando({ userId: ur.idUser, roleId: ur.idRole })} title="Remover rol">
+                    <Unlink className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Unassign confirmation */}
+      <Dialog open={!!desasignando} onOpenChange={(v) => { if (!v) setDesasignando(null) }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              Remover asignación
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            ¿Estás seguro de remover este rol del usuario? Puede reasignarlo después.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setDesasignando(null)}>Cancelar</Button>
+            <Button variant="destructive" onClick={handleUnassign}>Remover</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

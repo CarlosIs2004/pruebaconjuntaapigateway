@@ -89,6 +89,14 @@ export class PersonsService implements IPersonsService {
   async update(id: string, updatePersonDto: UpdatePersonDto, ip?: string, mac?: string, usuario?: string, rol?: string): Promise<Person> {
     const person = await this.findOne(id);
 
+    if (updatePersonDto.active === true) {
+      try {
+        await this.usersService.update(id, { active: true } as any);
+      } catch {
+        // User might not exist, skip
+      }
+    }
+
     if (updatePersonDto.username || updatePersonDto.password) {
       const userUpdate: Record<string, any> = {};
       if (updatePersonDto.username) {
@@ -182,6 +190,7 @@ export class PersonsService implements IPersonsService {
     if (!person) {
       throw new NotFoundException(`Person with id ${id} not found`);
     }
+    await this.usersService.hardDelete(id);
     await this.personsRepository.remove(person);
     this.eventPublisher.publish({
       servicio: 'ms-usuarios',

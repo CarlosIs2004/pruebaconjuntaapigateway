@@ -94,6 +94,9 @@ export default function AppLayout() {
                 {profile?.email || profile?.firstName || "Usuario"}
               </DropdownMenuItem>
               <Separator />
+              <DropdownMenuItem onClick={() => navigate("/perfil")}>
+                <UserCircle className="mr-2 h-4 w-4" /> Mi perfil
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={handleLogout}>
                 <LogOut className="mr-2 h-4 w-4" /> Cerrar sesión
               </DropdownMenuItem>

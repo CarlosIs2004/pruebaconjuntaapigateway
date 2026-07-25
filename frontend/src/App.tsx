@@ -13,6 +13,7 @@ import SpacesPage from "@/pages/spaces"
 import AssignmentsPage from "@/pages/assignments"
 import TicketsPage from "@/pages/tickets"
 import AuditPage from "@/pages/audit"
+import ProfilePage from "@/pages/profile"
 import type { ReactNode } from "react"
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -48,6 +49,7 @@ export default function App() {
             <Route path="asignaciones" element={<AssignmentsPage />} />
             <Route path="tickets" element={<TicketsPage />} />
             <Route path="audit" element={<AuditPage />} />
+            <Route path="perfil" element={<ProfilePage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
