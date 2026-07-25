@@ -204,7 +204,8 @@ export default function AuditPage() {
                         <Calendar className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0" />
                         <span>
                           {(() => {
-                            const raw = ev.timestamp || ev.fecha || ev.createdAt
+                            const datosObj = typeof ev.datos === "object" && ev.datos !== null ? ev.datos : {}
+                            const raw = datosObj.fechaHoraSalida || datosObj.fechaHoraIngreso || datosObj.fecha || ev.timestamp || ev.fecha || ev.createdAt
                             if (!raw) return "Sin fecha"
                             const d = new Date(raw)
                             return isNaN(d.getTime()) ? "Fecha inválida" : d.toLocaleString("es-EC", {
