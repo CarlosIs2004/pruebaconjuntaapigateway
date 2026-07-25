@@ -17,6 +17,7 @@ export interface AuditEvent {
   rol?: string;
   ip?: string;
   mac?: string;
+  timestamp?: string;
 }
 
 @Injectable()
@@ -114,7 +115,11 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
     }
 
     try {
-      const message = Buffer.from(JSON.stringify(event));
+      const payload: AuditEvent = {
+        ...event,
+        timestamp: event.timestamp || new Date().toISOString(),
+      };
+      const message = Buffer.from(JSON.stringify(payload));
       this.channel.publish(this.exchange, this.routingKey, message, {
         persistent: true,
       });

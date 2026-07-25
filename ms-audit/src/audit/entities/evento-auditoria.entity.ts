@@ -1,4 +1,4 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity({name: 'evento_auditoria'})
 export class EventoAuditoria {
@@ -17,7 +17,7 @@ export class EventoAuditoria {
     @Column({type: 'jsonb', nullable: true})
     datos?: any;
 
-    @Column({type: 'varchar', length: 15, nullable: true})
+    @Column({type: 'varchar', length: 60, nullable: true})
     username!: string;
 
     @Column({type: 'varchar', length: 50, nullable: true})
@@ -29,6 +29,6 @@ export class EventoAuditoria {
     @Column({type: 'varchar', length: 50, nullable: true})
     mac?: string;
 
-    @Column()
+    @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
     timestamp!: Date;
 }

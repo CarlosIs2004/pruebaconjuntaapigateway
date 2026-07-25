@@ -48,7 +48,7 @@ export class TicketsService {
     return mapping[tipo] ?? TipoVehiculo.AUTO;
   }
 
-  async create(createTicketDto: CreateTicketDto): Promise<Ticket> {
+  async create(createTicketDto: CreateTicketDto, activeUsername?: string): Promise<Ticket> {
     const [vehiculoData, espaciotipo] = await Promise.all([
       this.validationService.fetchVehiculoData(createTicketDto.idVehiculo),
       this.validationService.validateEspacio(createTicketDto.idEspacio),
@@ -94,7 +94,7 @@ export class TicketsService {
         valorRecaudado: saved.valorRecaudado,
         estado: saved.estadoTicket,
       },
-      usuario: saved.idEmpleado || 'sistema',
+      usuario: activeUsername || saved.idEmpleado || 'sistema',
       ip: '127.0.0.1',
     });
 
@@ -159,6 +159,7 @@ export class TicketsService {
     id: string,
     dto: CobrarTicketDto = {},
     idRecaudador?: string,
+    activeUsername?: string,
   ): Promise<Ticket> {
     const ticket = await this.findOne(id);
 
@@ -214,18 +215,22 @@ export class TicketsService {
         idTicket: saved.idTicket,
         idEspacio: saved.idEspacio,
         idVehiculo: saved.idVehiculo,
+        fechaHoraIngreso: saved.fechaHoraIngreso,
+        fechaHoraSalida: saved.fechaHoraSalida,
+        fechaModificacion: saved.fechaHoraSalida ? new Date(saved.fechaHoraSalida).toISOString() : new Date().toISOString(),
         valorRecaudado: saved.valorRecaudado,
         metodoPago: saved.metodoPago,
         estado: saved.estadoTicket,
       },
-      usuario: saved.idRecaudador || saved.idEmpleado || 'sistema',
+      usuario: activeUsername || saved.idRecaudador || saved.idEmpleado || 'sistema',
+      timestamp: new Date().toISOString(),
       ip: '127.0.0.1',
     });
 
     return saved;
   }
 
-  async anular(id: string): Promise<Ticket> {
+  async anular(id: string, activeUsername?: string): Promise<Ticket> {
     const ticket = await this.findOne(id);
 
     if (ticket.estadoTicket !== EstadoTicket.ACTIVO) {
@@ -250,9 +255,12 @@ export class TicketsService {
         idTicket: saved.idTicket,
         idEspacio: saved.idEspacio,
         idVehiculo: saved.idVehiculo,
+        fechaHoraIngreso: saved.fechaHoraIngreso,
+        fechaModificacion: new Date().toISOString(),
         estado: saved.estadoTicket,
       },
-      usuario: saved.idEmpleado || 'sistema',
+      usuario: activeUsername || saved.idEmpleado || 'sistema',
+      timestamp: new Date().toISOString(),
       ip: '127.0.0.1',
     });
 

@@ -45,12 +45,7 @@ export class CreateAuditEventDto {
 
   @IsString()
   @IsOptional()
-  @MinLength(5) //ejemplo: "john.doe"
-  @MaxLength(25)
-  @Matches(/^[a-zA-Z0-9._-]+$/, {
-    message:
-      'El nombre de usuario solo puede contener letras, números, puntos, guiones bajos y guiones medios.',
-  })
+  @MaxLength(50)
   usuario?: string; 
 
     @IsString()
@@ -66,4 +61,7 @@ export class CreateAuditEventDto {
   @IsString()
   @MaxLength(50)
   mac?: string;
+
+  @IsOptional()
+  timestamp?: string;
 }
