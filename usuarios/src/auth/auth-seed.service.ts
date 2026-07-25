@@ -17,7 +17,7 @@ export class AuthSeedService implements OnApplicationBootstrap {
   async onApplicationBootstrap() {
     try {
       await this.seedRoles();
-      await this.seedAdmin();
+      await this.seedDefaultUsers();
     } catch (error) {
       this.logger.error('Error en seed:', error);
     }
@@ -44,65 +44,116 @@ export class AuthSeedService implements OnApplicationBootstrap {
     }
   }
 
-  private async seedAdmin() {
+  private async seedDefaultUsers() {
     const userRepo = this.dataSource.getRepository(User);
     const personRepo = this.dataSource.getRepository(Person);
     const roleRepo = this.dataSource.getRepository(Role);
     const userRoleRepo = this.dataSource.getRepository(UserRole);
 
-    const adminUsername = 'admin';
-    const adminPassword = 'admin123admin';
-
-    let user = await userRepo.findOne({
-      where: { username: adminUsername },
-      relations: { person: true },
-    });
+    const defaultUsers = [
+      {
+        username: 'admin',
+        password: 'admin123admin',
+        roleName: 'admin',
+        firstName: 'Admin',
+        lastName: 'Sistema',
+        dni: '0000000000',
+        email: 'admin@sistema.com',
+      },
+      {
+        username: 'root',
+        password: 'admin123admin',
+        roleName: 'root',
+        firstName: 'Root',
+        lastName: 'Superusuario',
+        dni: '0000000001',
+        email: 'root@sistema.com',
+      },
+      {
+        username: 'recaudador',
+        password: 'admin123admin',
+        roleName: 'recaudador',
+        firstName: 'Carlos',
+        lastName: 'Recaudador',
+        dni: '0000000002',
+        email: 'recaudador@sistema.com',
+      },
+      {
+        username: 'cliente',
+        password: 'admin123admin',
+        roleName: 'cliente',
+        firstName: 'Juan',
+        lastName: 'Cliente',
+        dni: '0000000003',
+        email: 'cliente@sistema.com',
+      },
+    ];
 
     const salt = await bcrypt.genSalt();
-    const passwordHash = await bcrypt.hash(adminPassword, salt);
 
-    if (user) {
-      user.passwordHash = passwordHash;
-      user.active = true;
-      await userRepo.save(user);
-    } else {
-      let person = await personRepo.findOne({ where: { dni: '0000000000' } });
-      if (!person) {
-        person = personRepo.create({
-          firstName: 'Admin',
-          lastName: 'Sistema',
-          middleName: '',
-          dni: '0000000000',
-          email: 'admin@sistema.com',
-          phone: '0000000000',
-          nationality: 'ecuatoriana',
-          address: 'Sistema',
+    for (const uData of defaultUsers) {
+      const passwordHash = await bcrypt.hash(uData.password, salt);
+
+      let user = await userRepo.findOne({
+        where: { username: uData.username },
+        relations: { person: true },
+      });
+
+      if (user) {
+        user.passwordHash = passwordHash;
+        user.active = true;
+        await userRepo.save(user);
+      } else {
+        let person = await personRepo.findOne({ where: { dni: uData.dni } });
+        if (!person) {
+          person = personRepo.create({
+            firstName: uData.firstName,
+            lastName: uData.lastName,
+            middleName: '',
+            dni: uData.dni,
+            email: uData.email,
+            phone: '0999999999',
+            nationality: 'ecuatoriana',
+            address: 'Sistema',
+          });
+          person = await personRepo.save(person);
+        }
+
+        user = userRepo.create({
+          idPerson: person.id,
+          username: uData.username,
+          passwordHash,
         });
-        person = await personRepo.save(person);
+        user = await userRepo.save(user);
       }
 
-      user = userRepo.create({
-        idPerson: person.id,
-        username: adminUsername,
-        passwordHash,
-      });
-      user = await userRepo.save(user);
-    }
-
-    const roles = await roleRepo.find();
-    for (const role of roles) {
-      const exists = await userRoleRepo.findOne({
-        where: { idUser: user.idPerson, idRole: role.id },
-      });
-      if (!exists) {
-        const ur = userRoleRepo.create({
-          idUser: user.idPerson,
-          idRole: role.id,
+      const role = await roleRepo.findOne({ where: { name: uData.roleName } });
+      if (role) {
+        const exists = await userRoleRepo.findOne({
+          where: { idUser: user.idPerson, idRole: role.id },
         });
-        await userRoleRepo.save(ur);
+        if (!exists) {
+          const ur = userRoleRepo.create({
+            idUser: user.idPerson,
+            idRole: role.id,
+          });
+          await userRoleRepo.save(ur);
+        }
       }
-    }
 
-    this.logger.log(`Admin listo: ${adminUsername} / ${adminPassword} (todos los roles)`);
+      if (uData.username === 'admin') {
+        const userRoles = await userRoleRepo.find({
+          where: { idUser: user.idPerson },
+          relations: { role: true },
+        });
+        for (const ur of userRoles) {
+          if (ur.role && ur.role.name !== 'admin') {
+            await userRoleRepo.remove(ur);
+          }
+        }
+      }
+
+      this.logger.log(`Usuario seed listo: ${uData.username} / ${uData.password} (rol: ${uData.roleName})`);
+    }
   }
 }

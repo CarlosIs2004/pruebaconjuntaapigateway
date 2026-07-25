@@ -19,6 +19,12 @@ export class UserRoleService implements IUserRoleService {
   ) {}
 
   async assignRole(assignRoleDto: AssignRoleDto, ip?: string, mac?: string, usuario?: string, rol?: string): Promise<UserRole> {
+    // Desactivar cualquier rol activo previo para garantizar 1 solo rol por usuario
+    await this.userRoleRepository.update(
+      { idUser: assignRoleDto.idUser, active: true },
+      { active: false },
+    );
+
     const existing = await this.userRoleRepository.findOne({
       where: {
         idUser: assignRoleDto.idUser,
@@ -27,9 +33,6 @@ export class UserRoleService implements IUserRoleService {
     });
 
     if (existing) {
-      if (existing.active) {
-        throw new ConflictException('User already has this role assigned');
-      }
       existing.active = true;
       const saved = await this.userRoleRepository.save(existing);
       this.eventPublisher.publish({

@@ -23,11 +23,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: {
     sub: string;
     username: string;
+    roles?: string[];
   }) {
     if (!payload.sub) {
       throw new UnauthorizedException('Token inválido');
     }
-    const roles = await this.fetchUserRoles(payload.sub);
+    const roles = payload.roles && payload.roles.length > 0
+      ? payload.roles
+      : await this.fetchUserRoles(payload.sub);
     return { idPerson: payload.sub, username: payload.username, roles: roles || [] };
   }
 

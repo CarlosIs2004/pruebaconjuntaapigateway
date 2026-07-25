@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { personsApi, rolesApi, userRoleApi } from "@/lib/api"
+import { useAuth } from "@/providers/auth-provider"
 import type { Person, Role } from "@/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -29,6 +30,9 @@ const getRoleBadgeColor = (roleName: string) => {
 }
 
 export default function PersonsPage() {
+  const { roles: userRoles, hasRole } = useAuth()
+  const isRecaudador = userRoles.includes("recaudador") && !hasRole("admin") && !userRoles.includes("root")
+
   const [persons, setPersons] = useState<Person[]>([])
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false)
@@ -99,8 +103,13 @@ export default function PersonsPage() {
     setSaving(true)
     try {
       const person = await personsApi.create(data as unknown as Partial<Person & { password?: string }>)
-      if (selectedRoleId && person?.id) {
-        await userRoleApi.assign(person.id, selectedRoleId)
+      let roleToAssign = selectedRoleId
+      if (isRecaudador) {
+        const clienteRole = roles.find((r) => r.name.toLowerCase() === "cliente")
+        if (clienteRole) roleToAssign = clienteRole.id
+      }
+      if (roleToAssign && person?.id) {
+        await userRoleApi.assign(person.id, roleToAssign)
       }
       toast.success("Persona creada")
       setOpen(false)
@@ -191,6 +200,14 @@ export default function PersonsPage() {
     }
   }
 
+  const displayedPersons = useMemo(() => {
+    if (!isRecaudador) return persons
+    return persons.filter((p: Person) => {
+      const pRoles = personRoles[p.id] || []
+      return pRoles.length === 0 || pRoles.some((r) => r.name.toLowerCase() === "cliente")
+    })
+  }, [persons, personRoles, isRecaudador])
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -248,17 +265,24 @@ export default function PersonsPage() {
                   <Input id="password" name="password" type="password" minLength={11} maxLength={60} required />
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label>Rol (opcional)</Label>
-                <Select value={selectedRoleId} onValueChange={(v) => v !== null && setSelectedRoleId(v)}>
-                  <SelectTrigger><SelectValue placeholder="Sin rol" /></SelectTrigger>
-                  <SelectContent>
-                    {roles.filter((r) => r.active).map((r) => (
-                      <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {!isRecaudador ? (
+                <div className="space-y-2">
+                  <Label>Rol (opcional)</Label>
+                  <Select value={selectedRoleId} onValueChange={(v) => v !== null && setSelectedRoleId(v)}>
+                    <SelectTrigger><SelectValue placeholder="Sin rol" /></SelectTrigger>
+                    <SelectContent>
+                      {roles.filter((r) => r.active).map((r) => (
+                        <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label>Rol asignado</Label>
+                  <Input value="Cliente (asignado automáticamente)" disabled className="bg-muted text-muted-foreground" />
+                </div>
+              )}
               <Button type="submit" disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Crear
@@ -285,9 +309,9 @@ export default function PersonsPage() {
             <TableBody>
               {loading ? (
                 <TableRow><TableCell colSpan={7} className="text-center py-8">Cargando...</TableCell></TableRow>
-              ) : persons.length === 0 ? (
+              ) : displayedPersons.length === 0 ? (
                 <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Sin personas</TableCell></TableRow>
-              ) : persons.map((p) => (
+              ) : displayedPersons.map((p) => (
                 <TableRow key={p.id} className="group">
                   <TableCell className="font-medium">{p.firstName} {p.lastName}</TableCell>
                   <TableCell>{p.dni}</TableCell>
@@ -433,17 +457,19 @@ export default function PersonsPage() {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <Label>Asignar rol adicional (opcional)</Label>
-                <Select value={editRoleId} onValueChange={(v) => v !== null && setEditRoleId(v)}>
-                  <SelectTrigger><SelectValue placeholder="Sin cambios" /></SelectTrigger>
-                  <SelectContent>
-                    {roles.filter((r) => r.active).map((r) => (
-                      <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {!isRecaudador && (
+                <div className="space-y-2">
+                  <Label>Asignar rol adicional (opcional)</Label>
+                  <Select value={editRoleId} onValueChange={(v) => v !== null && setEditRoleId(v)}>
+                    <SelectTrigger><SelectValue placeholder="Sin cambios" /></SelectTrigger>
+                    <SelectContent>
+                      {roles.filter((r) => r.active).map((r) => (
+                        <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
 
               <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setEditando(null)} disabled={editSaving}>Cancelar</Button>

@@ -182,9 +182,9 @@ export class AuthService implements IAuthService {
   private async generateTokens(
     sub: string,
     username: string,
-    _roles: string[],
+    roles: string[],
   ): Promise<{ access_token: string; refresh_token: string }> {
-    const payload = { sub, username };
+    const payload = { sub, username, roles };
     const refreshSecret = process.env.REFRESH_JWT_SECRET;
     if (!refreshSecret) {
       throw new Error('REFRESH_JWT_SECRET environment variable is required');

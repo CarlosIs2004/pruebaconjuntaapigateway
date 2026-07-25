@@ -13,19 +13,26 @@ import {
 import { Toaster } from "@/components/ui/sonner"
 import { cn } from "@/lib/utils"
 
-const navItems = [
+interface NavItem {
+  to: string
+  label: string
+  icon: typeof LayoutDashboard
+  roles?: string[]
+}
+
+const navItems: NavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/personas", label: "Personas", icon: UserCircle },
-  { to: "/vehiculos", label: "Vehículos", icon: Car },
-  { to: "/zonas", label: "Zonas", icon: Building2 },
-  { to: "/espacios", label: "Espacios", icon: Building2 },
-  { to: "/asignaciones", label: "Asignaciones", icon: ClipboardList },
-  { to: "/tickets", label: "Tickets", icon: TicketCheck },
-  { to: "/audit", label: "Auditoría", icon: ClipboardList },
+  { to: "/personas", label: "Personas", icon: UserCircle, roles: ["admin", "root", "recaudador"] },
+  { to: "/vehiculos", label: "Vehículos", icon: Car, roles: ["admin", "root", "recaudador", "cliente"] },
+  { to: "/zonas", label: "Zonas", icon: Building2, roles: ["admin", "root"] },
+  { to: "/espacios", label: "Espacios", icon: Building2, roles: ["admin", "root"] },
+  { to: "/asignaciones", label: "Asignaciones", icon: ClipboardList, roles: ["admin", "root", "recaudador"] },
+  { to: "/tickets", label: "Tickets", icon: TicketCheck, roles: ["admin", "root", "recaudador", "cliente"] },
+  { to: "/audit", label: "Auditoría", icon: ClipboardList, roles: ["root"] },
 ]
 
 export default function AppLayout() {
-  const { profile, logout } = useAuth()
+  const { profile, roles, hasRole, logout } = useAuth()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
@@ -33,6 +40,13 @@ export default function AppLayout() {
     logout()
     navigate("/login")
   }
+
+  const filteredNavItems = navItems.filter((item) => {
+    if (!item.roles) return true
+    const userRolesLower = roles.map((r) => r.toLowerCase())
+    if (userRolesLower.includes("root") || userRolesLower.includes("admin")) return true
+    return item.roles.some((r) => userRolesLower.includes(r.toLowerCase()))
+  })
 
   const initials = profile
     ? `${profile.firstName?.[0] || ""}${profile.lastName?.[0] || ""}`
@@ -52,7 +66,7 @@ export default function AppLayout() {
         </div>
         <Separator />
         <nav className="flex-1 space-y-1 p-3">
-          {navItems.map((item) => (
+          {filteredNavItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

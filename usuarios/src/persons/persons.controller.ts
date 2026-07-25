@@ -35,7 +35,7 @@ export class PersonsController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'root', 'recaudador')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Crear una persona con su usuario (solo admin)' })
   @ApiResponse({
@@ -55,7 +55,7 @@ export class PersonsController {
 
   @Post('only')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'root', 'recaudador')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Crear solo una persona sin usuario (solo admin)' })
   @ApiResponse({
@@ -104,7 +104,7 @@ export class PersonsController {
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'root', 'recaudador')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener todas las personas' })
   @ApiResponse({
@@ -118,7 +118,7 @@ export class PersonsController {
 
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'root', 'recaudador')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Obtener una persona por ID (solo admin)' })
   @ApiResponse({
@@ -133,7 +133,7 @@ export class PersonsController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'root', 'recaudador')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Actualizar una persona por ID (solo admin)' })
   @ApiResponse({
@@ -154,7 +154,7 @@ export class PersonsController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'root', 'recaudador')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Eliminar (soft delete) una persona (solo admin)' })
   @ApiResponse({ status: 200, description: 'Persona desactivada exitosamente' })
@@ -167,7 +167,7 @@ export class PersonsController {
 
   @Delete(':id/hard')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('root')
+  @Roles('root', 'admin', 'recaudador')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Eliminar físicamente una persona (root)' })
   @ApiResponse({ status: 200, description: 'Persona eliminada físicamente' })

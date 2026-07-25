@@ -19,7 +19,7 @@ export class AsignacionesController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'root', 'recaudador')
   @ApiOperation({ summary: 'Asignar un vehículo a un propietario (admin)' })
   @ApiResponse({ status: 201, description: 'Asignación creada' })
   @ApiResponse({ status: 409, description: 'Vehículo ya asignado' })
@@ -29,7 +29,7 @@ export class AsignacionesController {
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'root', 'recaudador')
   @ApiOperation({ summary: 'Listar todas las asignaciones activas (admin)' })
   findAll(): Promise<ResponseAsignacionDto[]> {
     return this.asignacionesService.findAll();
@@ -43,7 +43,7 @@ export class AsignacionesController {
     @Param('userId') userId: string,
   ): Promise<FlotaResponseDto> {
     const user = req.user as { idPerson: string; roles: string[] };
-    if (user.idPerson !== userId && !user.roles?.includes('admin')) {
+    if (user.idPerson !== userId && !user.roles?.includes('admin') && !user.roles?.includes('root') && !user.roles?.includes('recaudador')) {
       throw new ForbiddenException('No puedes ver los vehículos de otro usuario');
     }
     return this.asignacionesService.getFlotaByPropietario(userId);
@@ -58,7 +58,7 @@ export class AsignacionesController {
     @Param('vehicleId') vehicleId: string,
   ): Promise<ResponseAsignacionDto> {
     const user = req.user as { idPerson: string; roles: string[] };
-    if (user.idPerson !== userId && !user.roles?.includes('admin')) {
+    if (user.idPerson !== userId && !user.roles?.includes('admin') && !user.roles?.includes('root') && !user.roles?.includes('recaudador')) {
       throw new ForbiddenException('No puedes ver asignaciones de otro usuario');
     }
     return this.asignacionesService.findOne(userId, vehicleId);

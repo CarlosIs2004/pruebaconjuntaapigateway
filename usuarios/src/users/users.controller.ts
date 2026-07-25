@@ -26,7 +26,7 @@ import { Public } from '../auth/decorators/public.decorator';
 @ApiTags('Usuarios')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin', 'root')
+@Roles('admin', 'root', 'recaudador')
 @Controller('users')
 export class UsersController {
   constructor(
@@ -50,7 +50,7 @@ export class UsersController {
   }
 
   @Get()
-  @Roles('admin')
+  @Roles('admin', 'root', 'recaudador')
   @ApiOperation({ summary: 'Obtener todos los usuarios' })
   @ApiResponse({
     status: 200,

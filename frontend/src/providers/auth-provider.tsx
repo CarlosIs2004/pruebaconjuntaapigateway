@@ -2,6 +2,24 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from "
 import { authApi, personsApi } from "@/lib/api"
 import type { Person } from "@/types"
 
+function parseJwt(token: string) {
+  try {
+    const base64Url = token.split(".")[1]
+    if (!base64Url) return null
+    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/")
+    const jsonPayload = decodeURIComponent(
+      window
+        .atob(base64)
+        .split("")
+        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+        .join("")
+    )
+    return JSON.parse(jsonPayload)
+  } catch {
+    return null
+  }
+}
+
 interface AuthUser {
   access_token: string
   refresh_token: string
@@ -10,6 +28,8 @@ interface AuthUser {
 interface AuthContextType {
   user: AuthUser | null
   profile: Person | null
+  roles: string[]
+  hasRole: (role: string) => boolean
   isAuthenticated: boolean
   login: (username: string, password: string, mac?: string) => Promise<void>
   register: (data: Record<string, unknown>) => Promise<void>
@@ -33,6 +53,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false)
   }, [])
 
+  const roles: string[] = user?.access_token
+    ? (parseJwt(user.access_token)?.roles || ["cliente"]).map((r: unknown) => String(r).toLowerCase())
+    : []
+
+  const hasRole = (roleName: string) => {
+    const target = roleName.toLowerCase()
+    if (roles.includes("root") || roles.includes("admin")) return true
+    return roles.includes(target)
+  }
+
   const login = async (username: string, password: string, mac?: string) => {
     const tokens = await authApi.login({ username, password, mac })
     setUser(tokens)
@@ -53,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, profile, isAuthenticated: !!user, login, register, logout, loading }}>
+    <AuthContext.Provider value={{ user, profile, roles, hasRole, isAuthenticated: !!user, login, register, logout, loading }}>
       {children}
     </AuthContext.Provider>
   )

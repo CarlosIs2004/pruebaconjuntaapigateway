@@ -20,7 +20,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 @ApiTags('Asignación Roles')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin', 'root')
+@Roles('admin', 'root', 'recaudador')
 @Controller('user-role')
 export class UserRoleController {
   constructor(

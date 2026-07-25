@@ -17,7 +17,7 @@ export class VehiculosController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'root', 'recaudador')
   @ApiOperation({ summary: 'Crear un vehículo (admin)' })
   @ApiResponse({ status: 201, description: 'Vehículo creado exitosamente', type: ResponseVehiculoDto })
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
@@ -52,7 +52,7 @@ export class VehiculosController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'root', 'recaudador')
   @ApiOperation({ summary: 'Actualizar parcialmente un vehículo (admin)' })
   @ApiParam({ name: 'id', description: 'UUID del vehículo', example: '550e8400-e29b-41d4-a716-446655440000' })
   @ApiResponse({ status: 200, description: 'Vehículo actualizado', type: ResponseVehiculoDto })
