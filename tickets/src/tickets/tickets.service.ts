@@ -48,7 +48,7 @@ export class TicketsService {
     return mapping[tipo] ?? TipoVehiculo.AUTO;
   }
 
-  async create(createTicketDto: CreateTicketDto): Promise<Ticket> {
+  async create(createTicketDto: CreateTicketDto, activeUsername?: string): Promise<Ticket> {
     const [vehiculoData, espaciotipo] = await Promise.all([
       this.validationService.fetchVehiculoData(createTicketDto.idVehiculo),
       this.validationService.validateEspacio(createTicketDto.idEspacio),
@@ -94,7 +94,7 @@ export class TicketsService {
         valorRecaudado: saved.valorRecaudado,
         estado: saved.estadoTicket,
       },
-      usuario: saved.idEmpleado || 'sistema',
+      usuario: activeUsername || saved.idEmpleado || 'sistema',
       ip: '127.0.0.1',
     });
 
@@ -159,6 +159,7 @@ export class TicketsService {
     id: string,
     dto: CobrarTicketDto = {},
     idRecaudador?: string,
+    activeUsername?: string,
   ): Promise<Ticket> {
     const ticket = await this.findOne(id);
 
@@ -218,14 +219,14 @@ export class TicketsService {
         metodoPago: saved.metodoPago,
         estado: saved.estadoTicket,
       },
-      usuario: saved.idRecaudador || saved.idEmpleado || 'sistema',
+      usuario: activeUsername || saved.idRecaudador || saved.idEmpleado || 'sistema',
       ip: '127.0.0.1',
     });
 
     return saved;
   }
 
-  async anular(id: string): Promise<Ticket> {
+  async anular(id: string, activeUsername?: string): Promise<Ticket> {
     const ticket = await this.findOne(id);
 
     if (ticket.estadoTicket !== EstadoTicket.ACTIVO) {
@@ -252,7 +253,7 @@ export class TicketsService {
         idVehiculo: saved.idVehiculo,
         estado: saved.estadoTicket,
       },
-      usuario: saved.idEmpleado || 'sistema',
+      usuario: activeUsername || saved.idEmpleado || 'sistema',
       ip: '127.0.0.1',
     });
 

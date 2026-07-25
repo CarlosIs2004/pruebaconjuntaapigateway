@@ -37,14 +37,15 @@ export class TicketsController {
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
   create(
     @Body() createTicketDto: CreateTicketDto,
-    @Req() req?: Request & { user?: { idPerson?: string; sub?: string; idUsuario?: string } },
+    @Req() req?: Request & { user?: { idPerson?: string; username?: string; sub?: string; idUsuario?: string } },
   ): Promise<Ticket> {
     const activeUserId = req?.user?.idPerson || req?.user?.sub || req?.user?.idUsuario;
+    const username = req?.user?.username || activeUserId || 'sistema';
     const dto = {
       ...createTicketDto,
       idEmpleado: createTicketDto.idEmpleado || activeUserId || 'sistema',
     };
-    return this.ticketsService.create(dto);
+    return this.ticketsService.create(dto, username);
   }
 
   @Get()
@@ -111,14 +112,15 @@ export class TicketsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() cobrarDto: CobrarTicketDto,
     @Query('fechaHoraSalida') fechaHoraSalidaQuery?: string,
-    @Req() req?: Request & { user?: { idPerson?: string; sub?: string; idUsuario?: string } },
+    @Req() req?: Request & { user?: { idPerson?: string; username?: string; sub?: string; idUsuario?: string } },
   ): Promise<Ticket> {
     const dto = {
       ...cobrarDto,
       fechaHoraSalida: cobrarDto?.fechaHoraSalida || fechaHoraSalidaQuery || undefined,
     };
     const idRecaudador = req?.user?.idPerson || req?.user?.sub || req?.user?.idUsuario || undefined;
-    return this.ticketsService.cobrar(id, dto, idRecaudador);
+    const username = req?.user?.username || idRecaudador || 'sistema';
+    return this.ticketsService.cobrar(id, dto, idRecaudador, username);
   }
 
   @Post(':id/anular')
@@ -130,8 +132,10 @@ export class TicketsController {
   @ApiResponse({ status: 404, description: 'Ticket no encontrado' })
   async anular(
     @Param('id', ParseUUIDPipe) id: string,
+    @Req() req?: Request & { user?: { username?: string; idPerson?: string; sub?: string } },
   ): Promise<Ticket> {
-    return this.ticketsService.anular(id);
+    const username = req?.user?.username || req?.user?.idPerson || req?.user?.sub || 'sistema';
+    return this.ticketsService.anular(id, username);
   }
 
   @Delete(':id')

@@ -227,8 +227,10 @@ export interface AuditEvent {
   accion: string
   entidad: string
   usuario?: string
+  username?: string
   ip: string
   datos?: Record<string, unknown>
   fecha?: string
   createdAt?: string
+  timestamp?: string
 }

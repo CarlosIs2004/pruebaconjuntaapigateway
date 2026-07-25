@@ -224,8 +224,8 @@ services:
       DB_NAME: audit_db
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
-      RABBITMQ_USER: guest
-      RABBITMQ_PASSWORD: guest
+      RABBITMQ_USER: audit_user
+      RABBITMQ_PASSWORD: audit_pass
       RABBITMQ_QUEUE: audit_queue
       RABBITMQ_EXCHANGE: audit_exchange
       RABBITMQ_ROUTING_KEY: audit.event

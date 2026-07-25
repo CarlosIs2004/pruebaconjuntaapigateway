@@ -17,7 +17,7 @@ export class EventoAuditoria {
     @Column({type: 'jsonb', nullable: true})
     datos?: any;
 
-    @Column({type: 'varchar', length: 15, nullable: true})
+    @Column({type: 'varchar', length: 60, nullable: true})
     username!: string;
 
     @Column({type: 'varchar', length: 50, nullable: true})
