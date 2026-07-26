@@ -1,0 +1,39 @@
+# Contiene la configuración del microservicio de documentación para el parqueadero.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docs
+  namespace: parqueadero-ns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: docs
+  template:
+    metadata:
+      labels:
+        app: docs
+    spec:
+      containers:
+        - name: docs
+          image: parqueadero/docs:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3003
+          env:
+            - name: PORT
+              value: "3003"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: docs-svc
+  namespace: parqueadero-ns
+spec:
+  selector:
+    app: docs
+  ports:
+    - port: 3003
+      targetPort: 3003
+  type: ClusterIP

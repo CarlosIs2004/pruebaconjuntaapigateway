@@ -1,0 +1,81 @@
+# Contiene la configuración del microservicio de usuarios para el parqueadero.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: usuarios
+  namespace: parqueadero-ns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: usuarios
+  template:
+    metadata:
+      labels:
+        app: usuarios
+    spec:
+      containers:
+        - name: usuarios
+          image: parqueadero/usuarios:latest
+          imagePullPolicy: Never # No busca la imagen en Docker Hub, sino que la toma del repositorio local de minikube
+          ports:
+            - containerPort: 3001
+          env:
+            - name: PORT
+              value: "3001"
+            - name: DB_HOST
+              value: "postgres-svc"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_PASSWORD
+            - name: DB_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_NAME
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: JWT_SECRET
+            - name: REFRESH_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: REFRESH_JWT_SECRET
+            - name: RABBITMQ_HOST
+              value: "rabbitmq-svc"
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_USER
+              value: "audit_user"
+            - name: RABBITMQ_PASSWORD
+              value: "audit_pass"
+            - name: RABBITMQ_QUEUE
+              value: "audit_queue"
+            - name: RABBITMQ_EXCHANGE
+              value: "audit_exchange"
+            - name: RABBITMQ_ROUTING_KEY
+              value: "audit.event"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: usuarios-svc
+  namespace: parqueadero-ns
+spec:
+  selector:
+    app: usuarios
+  ports:
+    - port: 3001
+      targetPort: 3001
+  type: ClusterIP

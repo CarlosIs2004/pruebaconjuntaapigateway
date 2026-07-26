@@ -1,0 +1,71 @@
+# Contiene la configuración del microservicio de reservas para el parqueadero.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reservas
+  namespace: parqueadero-ns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: reservas
+  template:
+    metadata:
+      labels:
+        app: reservas
+    spec:
+      containers:
+        - name: reservas
+          image: parqueadero/reservas:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3002
+          env:
+            - name: PORT
+              value: "3002"
+            - name: DB_HOST
+              value: "postgres-svc"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_PASSWORD
+            - name: DB_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_NAME
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: JWT_SECRET
+            - name: SERVICE_JWT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: SERVICE_JWT_TOKEN
+            - name: VEHICULOS_API_URL
+              value: "http://vehiculos-svc:3000/vehiculos"
+            - name: USUARIOS_API_URL
+              value: "http://usuarios-svc:3001/users"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reservas-svc
+  namespace: parqueadero-ns
+spec:
+  selector:
+    app: reservas
+  ports:
+    - port: 3002
+      targetPort: 3002
+  type: ClusterIP

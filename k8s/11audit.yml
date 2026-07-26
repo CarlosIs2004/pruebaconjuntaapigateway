@@ -1,0 +1,71 @@
+# Contiene la configuración del microservicio de auditoría para el parqueadero.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit
+  namespace: parqueadero-ns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: audit
+  template:
+    metadata:
+      labels:
+        app: audit
+    spec:
+      containers:
+        - name: audit
+          image: parqueadero/audit:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3005
+          env:
+            - name: PORT
+              value: "3005"
+            - name: DB_HOST
+              value: "postgres-svc"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_PASSWORD
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_NAME
+            - name: RABBITMQ_HOST
+              value: "rabbitmq-svc"
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_USER
+              value: "audit_user"
+            - name: RABBITMQ_PASSWORD
+              value: "audit_pass"
+            - name: RABBITMQ_QUEUE
+              value: "audit_queue"
+            - name: RABBITMQ_EXCHANGE
+              value: "audit_exchange"
+            - name: RABBITMQ_ROUTING_KEY
+              value: "audit.event"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: audit-svc
+  namespace: parqueadero-ns
+spec:
+  selector:
+    app: audit
+  ports:
+    - port: 3005
+      targetPort: 3005
+  type: ClusterIP

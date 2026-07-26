@@ -1,0 +1,5 @@
+#vivirán todos tus servicios del parqueadero.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: parqueadero-ns

@@ -1,0 +1,87 @@
+# Contiene la configuración del microservicio de tickets para el parqueadero.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tickets
+  namespace: parqueadero-ns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tickets
+  template:
+    metadata:
+      labels:
+        app: tickets
+    spec:
+      containers:
+        - name: tickets
+          image: parqueadero/tickets:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3004
+          env:
+            - name: PORT
+              value: "3004"
+            - name: DB_HOST
+              value: "postgres-svc"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_PASSWORD
+            - name: DB_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_NAME
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: JWT_SECRET
+            - name: SERVICE_JWT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: SERVICE_JWT_TOKEN
+            - name: VEHICULOS_API_URL
+              value: "http://vehiculos-svc:3000/vehiculos"
+            - name: USUARIOS_API_URL
+              value: "http://usuarios-svc:3001/users"
+            - name: ESPACIOS_API_URL
+              value: "http://zonas-svc:8080/api/v1/espacios"
+            - name: RABBITMQ_HOST
+              value: "rabbitmq-svc"
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_USER
+              value: "audit_user"
+            - name: RABBITMQ_PASSWORD
+              value: "audit_pass"
+            - name: RABBITMQ_QUEUE
+              value: "audit_queue"
+            - name: RABBITMQ_EXCHANGE
+              value: "audit_exchange"
+            - name: RABBITMQ_ROUTING_KEY
+              value: "audit.event"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tickets-svc
+  namespace: parqueadero-ns
+spec:
+  selector:
+    app: tickets
+  ports:
+    - port: 3004
+      targetPort: 3004
+  type: ClusterIP

@@ -1,0 +1,62 @@
+# Contiene la configuración del microservicio de zonas para el parqueadero.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zonas
+  namespace: parqueadero-ns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zonas
+  template:
+    metadata:
+      labels:
+        app: zonas
+    spec:
+      containers:
+        - name: zonas
+          image: parqueadero/zonas:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_NAME
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://postgres-svc:5432/$(DB_NAME)"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_USER
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: DB_PASSWORD
+            - name: SPRING_JPA_HIBERNATE_DDL_AUTO
+              value: "update"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: parqueadero-secret
+                  key: JWT_SECRET
+            - name: USUARIOS_API_URL
+              value: "http://usuarios-svc:3001/users"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zonas-svc
+  namespace: parqueadero-ns
+spec:
+  selector:
+    app: zonas
+  ports:
+    - port: 8080
+      targetPort: 8080
+  type: ClusterIP
