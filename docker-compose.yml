@@ -107,6 +107,7 @@ services:
       VEHICULOS_API_URL: http://vehiculos:3000/vehiculos
       USUARIOS_API_URL: http://usuarios:3001/users
       JWT_SECRET: ${JWT_SECRET}
+      SERVICE_JWT_TOKEN: ${SERVICE_JWT_TOKEN}
     depends_on:
       - db_postgres
     networks:

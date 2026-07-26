@@ -50,10 +50,15 @@ export class TicketsController {
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin', 'recaudador')
-  @ApiOperation({ summary: 'Obtener todos los tickets (admin/recaudador)' })
+  @Roles('admin', 'root', 'recaudador', 'cliente')
+  @ApiOperation({ summary: 'Obtener todos los tickets (o propios si es cliente)' })
   @ApiResponse({ status: 200, description: 'Lista de tickets', type: [Ticket] })
-  findAll(): Promise<Ticket[]> {
+  async findAll(@Req() req: Request): Promise<Ticket[]> {
+    const user = req.user as { idPerson?: string; roles?: string[] } | undefined;
+    const isStaff = user?.roles?.some(r => ['admin', 'recaudador', 'root'].includes(r));
+    if (!isStaff && user?.idPerson) {
+      return this.ticketsService.findByUsuario(user.idPerson);
+    }
     return this.ticketsService.findAll();
   }
 

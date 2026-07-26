@@ -249,6 +249,8 @@ export const asignacionesApi = {
     apiFetch<Asignacion>("/api/asignaciones", { method: "POST", body: JSON.stringify(data) }),
   getByOwner: (userId: string) =>
     apiFetch<Asignacion[]>(`/api/asignaciones/propietario/${userId}`),
+  getFlota: (userId: string) =>
+    apiFetch<{ propietario?: User; vehiculos: Vehicle[] }>(`/api/asignaciones/propietario/${userId}`),
   get: (userId: string, vehicleId: string) =>
     apiFetch<Asignacion>(`/api/asignaciones/${userId}/${vehicleId}`),
   delete: (userId: string, vehicleId: string) =>

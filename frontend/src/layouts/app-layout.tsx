@@ -23,11 +23,11 @@ interface NavItem {
 const navItems: NavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/personas", label: "Personas", icon: UserCircle, roles: ["admin", "root", "recaudador"] },
-  { to: "/vehiculos", label: "Vehículos", icon: Car, roles: ["admin", "root", "recaudador", "cliente"] },
+  { to: "/vehiculos", label: "Vehículos", icon: Car, roles: ["admin", "root", "recaudador"] },
   { to: "/zonas", label: "Zonas", icon: Building2, roles: ["admin", "root"] },
   { to: "/espacios", label: "Espacios", icon: Building2, roles: ["admin", "root"] },
   { to: "/asignaciones", label: "Asignaciones", icon: ClipboardList, roles: ["admin", "root", "recaudador"] },
-  { to: "/tickets", label: "Tickets", icon: TicketCheck, roles: ["admin", "root", "recaudador", "cliente"] },
+  { to: "/tickets", label: "Tickets", icon: TicketCheck, roles: ["admin", "root", "recaudador"] },
   { to: "/audit", label: "Auditoría", icon: ClipboardList, roles: ["root"] },
 ]
 
