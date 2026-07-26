@@ -1,6 +1,6 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Asignacion } from './entities/asignacion.entity';
 import { CreateAsignacionDto } from './dto/create-asignacion.dto';
@@ -16,6 +16,7 @@ export class AsignacionesService {
     private readonly asignacionRepository: Repository<Asignacion>,
     private readonly eventEmitter: EventEmitter2,
     private readonly vehiculosClient: VehiculosClientService,
+    private readonly dataSource: DataSource,
   ) {}
 
   async create(dto: CreateAsignacionDto): Promise<ResponseAsignacionDto> {
@@ -66,6 +67,12 @@ export class AsignacionesService {
 
   async remove(userId: string, vehicleId: string): Promise<void> {
     const asignacion = await this.findOne(userId, vehicleId);
+
+    const resTicket = await this.dataSource.query('SELECT COUNT(*) as count FROM tickets WHERE id_usuario = $1 AND id_vehiculo = $2 AND estado_ticket = $3', [userId, vehicleId, 'activo']);
+    if (parseInt(resTicket[0].count) > 0) {
+      throw new ConflictException('No se puede eliminar la asignación porque el vehículo tiene un ticket activo en uso.');
+    }
+
     const oldState = {
       userId: asignacion.userId,
       vehicleId: asignacion.vehicleId,

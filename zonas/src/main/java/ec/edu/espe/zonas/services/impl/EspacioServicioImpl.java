@@ -10,6 +10,7 @@ import ec.edu.espe.zonas.repositorios.ZonaRepositorio;
 import ec.edu.espe.zonas.services.EspacioServicio;
 import ec.edu.espe.zonas.utils.UtilsMappers;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ public class EspacioServicioImpl implements EspacioServicio{
     private final UtilsMappers mappers;
     private final EspacioRepositorio repositorioEspacio;
     private final ZonaRepositorio zonaRepositorio;
+    private final JdbcTemplate jdbcTemplate;
 
 
     @Override
@@ -155,6 +157,16 @@ public class EspacioServicioImpl implements EspacioServicio{
                     HttpStatus.CONFLICT,
                     "No se puede eliminar ni inactivar un espacio que se encuentra ocupado.");
         }
+
+        Integer ticketsActivos = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM tickets WHERE id_espacio = ? AND estado_ticket = 'activo'",
+                Integer.class,
+                idEspacio.toString());
+        if (ticketsActivos != null && ticketsActivos > 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No se puede eliminar ni inactivar un espacio que tiene un ticket activo.");
+        }
  
         espacio.setActivo(false);
         espacio.setEstado(EstadoEspacio.INACTIVO);
@@ -181,6 +193,18 @@ public class EspacioServicioImpl implements EspacioServicio{
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "No se puede inactivar un espacio que se encuentra ocupado por un ticket activo.");
+        }
+
+        if (estado == EstadoEspacio.INACTIVO) {
+            Integer ticketsActivos = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM tickets WHERE id_espacio = ? AND estado_ticket = 'activo'",
+                    Integer.class,
+                    idEspacio.toString());
+            if (ticketsActivos != null && ticketsActivos > 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "No se puede inactivar un espacio que tiene un ticket activo.");
+            }
         }
 
         if (estado == EstadoEspacio.DISPONIBLE && espacio.getZona().getEstado() != 1) {

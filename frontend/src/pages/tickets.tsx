@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { useAuth } from "@/providers/auth-provider"
-import { ticketsApi, vehiclesApi, usersApi, spacesApi, asignacionesApi } from "@/lib/api"
-import type { Ticket, Vehicle, User, Espacio, Asignacion, MetodoPago } from "@/types"
+import { ticketsApi, vehiclesApi, usersApi, spacesApi, asignacionesApi, personsApi } from "@/lib/api"
+import type { Ticket, Vehicle, User, Espacio, Asignacion, MetodoPago, Person } from "@/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -53,6 +53,7 @@ export default function TicketsPage() {
   const [users, setUsers] = useState<User[]>([])
   const [espacios, setEspacios] = useState<Espacio[]>([])
   const [assignments, setAssignments] = useState<Asignacion[]>([])
+  const [persons, setPersons] = useState<Person[]>([])
   const [loading, setLoading] = useState(true)
 
   // Create form state
@@ -82,18 +83,20 @@ export default function TicketsPage() {
 
   const load = async () => {
     try {
-      const [t, v, u, e, a] = await Promise.all([
+      const [t, v, u, e, a, p] = await Promise.all([
         ticketsApi.list(),
         vehiclesApi.list(),
         usersApi.list(),
         spacesApi.list(),
         asignacionesApi.list().catch(() => []),
+        personsApi.list(),
       ])
       setTickets(t || [])
       setVehicles(v || [])
       setUsers(u || [])
       setEspacios(e || [])
       setAssignments(a || [])
+      setPersons(p || [])
     } catch {
       toast.error("Error al cargar datos")
     } finally {
@@ -109,6 +112,12 @@ export default function TicketsPage() {
     for (const u of users) m.set(u.idPerson, u)
     return m
   }, [users])
+
+  const personMap = useMemo(() => {
+    const m = new Map<string, Person>()
+    for (const p of persons) m.set(p.id, p)
+    return m
+  }, [persons])
 
   const vehicleMap = useMemo(() => {
     const m = new Map<string, Vehicle>()
@@ -159,7 +168,9 @@ export default function TicketsPage() {
         const espacioStr = espacio ? `${espacio.codigo} ${tipoEspacioLabel[espacio.tipo] || ""} ${espacio.nombreZona || ""}` : ""
         if (espacioStr.toLowerCase().includes(q)) return true
 
-        const propName = (t.idUsuario && userMap.get(t.idUsuario)?.username) || t.idUsuario?.slice(0, 8) || "—"
+        const p = personMap.get(t.idUsuario)
+        const u = userMap.get(t.idUsuario)
+        const propName = p ? `${p.firstName} ${p.lastName}` : ((t.idUsuario && u?.username) || t.idUsuario?.slice(0, 8) || "—")
         if (propName.toLowerCase().includes(q)) return true
 
         const v = vehicleMap.get(t.idVehiculo) || t.vehiculo
@@ -359,6 +370,8 @@ export default function TicketsPage() {
                         <SelectTrigger>
                           {(() => {
                             if (!form.idUsuario) return <SelectValue placeholder="Seleccionar..." />
+                            const p = personMap.get(form.idUsuario)
+                            if (p) return `${p.firstName} ${p.lastName}`
                             const u = userMap.get(form.idUsuario)
                             return u ? u.username : (form.idUsuario?.slice(0, 8) || "")
                           })()}
@@ -367,14 +380,17 @@ export default function TicketsPage() {
                           {activeUsers.length === 0 ? (
                             <div className="p-2 text-sm text-muted-foreground text-center">No hay usuarios activos</div>
                           ) : (
-                            activeUsers.map((u) => (
-                              <SelectItem key={u.idPerson} value={u.idPerson}>
-                                <span className="flex items-center gap-2">
-                                  <UserIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                                  {u.username}
-                                </span>
-                              </SelectItem>
-                            ))
+                            activeUsers.map((u) => {
+                              const p = personMap.get(u.idPerson)
+                              return (
+                                <SelectItem key={u.idPerson} value={u.idPerson}>
+                                  <span className="flex items-center gap-2">
+                                    <UserIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                                    {p ? `${p.firstName} ${p.lastName}` : u.username}
+                                  </span>
+                                </SelectItem>
+                              )
+                            })
                           )}
                         </SelectContent>
                       </Select>
@@ -566,7 +582,8 @@ export default function TicketsPage() {
                   const espacio = espacioMap.get(t.idEspacio) || t.espacio
                   const v = vehicleMap.get(t.idVehiculo) || t.vehiculo
                   const u = userMap.get(t.idUsuario)
-                  const propName = u ? u.username : (t.idUsuario ? `Cliente #${t.idUsuario.slice(0, 6)}` : "Sin asignar")
+                  const p = personMap.get(t.idUsuario)
+                  const propName = p ? `${p.firstName} ${p.lastName}` : (u ? u.username : (t.idUsuario ? `Cliente #${t.idUsuario.slice(0, 6)}` : "Sin asignar"))
                   const ticketRef = (t.idTicket || t.id || "").slice(0, 6).toUpperCase()
                   const cfg = estadoConfig[t.estadoTicket || "activo"] || estadoConfig.activo
                   const valor = Number(t.valorRecaudado || t.total || 0)
@@ -716,7 +733,9 @@ export default function TicketsPage() {
           {cobrando && (() => {
             const espacio = espacioMap.get(cobrando.idEspacio) || cobrando.espacio
             const v = vehicleMap.get(cobrando.idVehiculo) || cobrando.vehiculo
-            const propName = (cobrando.idUsuario && userMap.get(cobrando.idUsuario)?.username) || cobrando.idUsuario?.slice(0, 8) || "—"
+            const p = personMap.get(cobrando.idUsuario)
+            const u = userMap.get(cobrando.idUsuario)
+            const propName = p ? `${p.firstName} ${p.lastName}` : ((cobrando.idUsuario && u?.username) || cobrando.idUsuario?.slice(0, 8) || "—")
             const montoTotal = Number(cobrando.valorRecaudado || cobrando.total || 0)
             const descuentoNum = cobrandoDescuento ? parseFloat(cobrandoDescuento) : 0
             const montoFinal = Math.max(0, montoTotal - descuentoNum)
@@ -828,6 +847,7 @@ export default function TicketsPage() {
             const espacio = espacioMap.get(viendo.idEspacio) || viendo.espacio
             const v = vehicleMap.get(viendo.idVehiculo) || viendo.vehiculo
             const u = userMap.get(viendo.idUsuario)
+            const p = personMap.get(viendo.idUsuario)
             const emp = viendo.idEmpleado ? userMap.get(viendo.idEmpleado) : null
             const rec = viendo.idRecaudador ? userMap.get(viendo.idRecaudador) : null
             const cfg = estadoConfig[viendo.estadoTicket || "activo"] || estadoConfig.activo
@@ -847,7 +867,7 @@ export default function TicketsPage() {
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div className="space-y-1">
                     <span className="text-muted-foreground text-xs">Propietario</span>
-                    <p className="font-medium">{u ? u.username : viendo.idUsuario?.slice(0, 8)}</p>
+                    <p className="font-medium">{p ? `${p.firstName} ${p.lastName}` : (u ? u.username : viendo.idUsuario?.slice(0, 8))}</p>
                   </div>
                   <div className="space-y-1">
                     <span className="text-muted-foreground text-xs">Vehículo</span>

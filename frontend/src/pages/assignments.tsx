@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react"
-import { asignacionesApi, usersApi, vehiclesApi } from "@/lib/api"
-import type { Asignacion, User, Vehicle } from "@/types"
+import { asignacionesApi, usersApi, vehiclesApi, personsApi } from "@/lib/api"
+import type { Asignacion, User, Vehicle, Person } from "@/types"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
@@ -17,6 +17,7 @@ export default function AssignmentsPage() {
   const [assignments, setAssignments] = useState<Asignacion[]>([])
   const [users, setUsers] = useState<User[]>([])
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
+  const [persons, setPersons] = useState<Person[]>([])
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -31,14 +32,16 @@ export default function AssignmentsPage() {
 
   const load = async () => {
     try {
-      const [a, u, v] = await Promise.all([
+      const [a, u, v, p] = await Promise.all([
         asignacionesApi.list(),
         usersApi.list(),
         vehiclesApi.list(),
+        personsApi.list(),
       ])
       setAssignments(a || [])
       setUsers(u || [])
       setVehicles(v || [])
+      setPersons(p || [])
     } catch {
       toast.error("Error al cargar datos")
     } finally {
@@ -59,6 +62,12 @@ export default function AssignmentsPage() {
     return map
   }, [users])
 
+  const personMap = useMemo(() => {
+    const map = new Map<string, Person>()
+    for (const p of persons) map.set(p.id, p)
+    return map
+  }, [persons])
+
   const vehicleMap = useMemo(() => {
     const map = new Map<string, Vehicle>()
     for (const v of vehicles) map.set(v.id, v)
@@ -69,8 +78,10 @@ export default function AssignmentsPage() {
     if (!search) return assignments
     const q = search.toLowerCase()
     return assignments.filter((a) => {
-      // Username: directo o desde userMap
-      const username = (a.user?.username || userMap.get(a.userId)?.username || "").toLowerCase()
+      // Person / Username: directo o desde map
+      const person = personMap.get(a.userId)
+      const u = userMap.get(a.userId)
+      const username = (person ? `${person.firstName} ${person.lastName}` : (a.user?.username || u?.username || "")).toLowerCase()
       if (username.includes(q)) return true
 
       // Vehículo: desde vehicleMap o directo
@@ -183,6 +194,8 @@ export default function AssignmentsPage() {
                     <SelectTrigger className="w-full">
                       {(() => {
                         if (!selectedUser) return <SelectValue placeholder="Seleccionar propietario" />
+                        const p = personMap.get(selectedUser)
+                        if (p) return `${p.firstName} ${p.lastName}`
                         const u = userMap.get(selectedUser)
                         return u ? u.username : selectedUser
                       })()}
@@ -191,11 +204,14 @@ export default function AssignmentsPage() {
                       {activeUsers.length === 0 ? (
                         <div className="p-2 text-sm text-muted-foreground text-center">No hay usuarios activos</div>
                       ) : (
-                        activeUsers.map((u) => (
-                          <SelectItem key={u.idPerson} value={u.idPerson}>
-                            {u.username}
-                          </SelectItem>
-                        ))
+                        activeUsers.map((u) => {
+                          const p = personMap.get(u.idPerson)
+                          return (
+                            <SelectItem key={u.idPerson} value={u.idPerson}>
+                              {p ? `${p.firstName} ${p.lastName}` : u.username}
+                            </SelectItem>
+                          )
+                        })
                       )}
                     </SelectContent>
                   </Select>
@@ -328,7 +344,8 @@ export default function AssignmentsPage() {
                 filtradas.map((a) => {
                   const fullVehicle = vehicleMap.get(a.vehicleId)
                   const v = fullVehicle || (a.vehicle as Vehicle | undefined)
-                  const uName = a.user?.username || userMap.get(a.userId)?.username || a.userId.slice(0, 8)
+                  const person = personMap.get(a.userId)
+                  const uName = person ? `${person.firstName} ${person.lastName}` : (a.user?.username || userMap.get(a.userId)?.username || a.userId.slice(0, 8))
                   const placa = v?.placa || a.vehicleId.slice(0, 8)
                   const marcaModelo = v ? `${v.marca} ${v.modelo}` : ""
                   return (
@@ -411,7 +428,8 @@ export default function AssignmentsPage() {
 
           {deleting && (() => {
               const delVeh = vehicleMap.get(deleting.vehicleId) || (deleting.vehicle as Vehicle | undefined)
-              const delUser = deleting.user?.username || userMap.get(deleting.userId)?.username || deleting.userId.slice(0, 8)
+              const person = personMap.get(deleting.userId)
+              const delUser = person ? `${person.firstName} ${person.lastName}` : (deleting.user?.username || userMap.get(deleting.userId)?.username || deleting.userId.slice(0, 8))
               return (
             <div className="space-y-4">
               <div className="rounded-lg border bg-muted/30 p-4 space-y-2">

@@ -132,7 +132,11 @@ export default function RolesPage() {
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label>Usuario</Label>
-                  <Select value={selectedUserId} onValueChange={(v) => v !== null && setSelectedUserId(v)}>
+                  <Select 
+                    value={selectedUserId} 
+                    onValueChange={(v) => v !== null && setSelectedUserId(v)}
+                    items={users.filter((u) => u.active).map((u) => ({ value: u.idPerson, label: u.username }))}
+                  >
                     <SelectTrigger><SelectValue placeholder="Seleccionar usuario" /></SelectTrigger>
                     <SelectContent>
                       {users.filter((u) => u.active).map((u) => (
@@ -143,7 +147,11 @@ export default function RolesPage() {
                 </div>
                 <div className="space-y-2">
                   <Label>Rol</Label>
-                  <Select value={selectedRoleId} onValueChange={(v) => v !== null && setSelectedRoleId(v)}>
+                  <Select 
+                    value={selectedRoleId} 
+                    onValueChange={(v) => v !== null && setSelectedRoleId(v)}
+                    items={roles.filter((r) => r.active).map((r) => ({ value: r.id, label: r.name }))}
+                  >
                     <SelectTrigger><SelectValue placeholder="Seleccionar rol" /></SelectTrigger>
                     <SelectContent>
                       {roles.filter((r) => r.active).map((r) => (

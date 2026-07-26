@@ -268,7 +268,11 @@ export default function PersonsPage() {
               {!isRecaudador ? (
                 <div className="space-y-2">
                   <Label>Rol (opcional)</Label>
-                  <Select value={selectedRoleId} onValueChange={(v) => v !== null && setSelectedRoleId(v)}>
+                  <Select 
+                    value={selectedRoleId} 
+                    onValueChange={(v) => v !== null && setSelectedRoleId(v)}
+                    items={roles.filter((r) => r.active).map((r) => ({ value: r.id, label: r.name }))}
+                  >
                     <SelectTrigger><SelectValue placeholder="Sin rol" /></SelectTrigger>
                     <SelectContent>
                       {roles.filter((r) => r.active).map((r) => (
@@ -460,7 +464,11 @@ export default function PersonsPage() {
               {!isRecaudador && (
                 <div className="space-y-2">
                   <Label>Asignar rol adicional (opcional)</Label>
-                  <Select value={editRoleId} onValueChange={(v) => v !== null && setEditRoleId(v)}>
+                  <Select 
+                    value={editRoleId} 
+                    onValueChange={(v) => v !== null && setEditRoleId(v)}
+                    items={roles.filter((r) => r.active).map((r) => ({ value: r.id, label: r.name }))}
+                  >
                     <SelectTrigger><SelectValue placeholder="Sin cambios" /></SelectTrigger>
                     <SelectContent>
                       {roles.filter((r) => r.active).map((r) => (

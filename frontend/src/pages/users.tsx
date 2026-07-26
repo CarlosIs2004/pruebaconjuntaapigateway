@@ -396,7 +396,11 @@ export default function UsersPage() {
             <DialogTitle>Asignar rol a {asignandoRol?.username}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <Select value={selectedRoleId} onValueChange={(v) => v !== null && setSelectedRoleId(v)}>
+            <Select 
+              value={selectedRoleId} 
+              onValueChange={(v) => v !== null && setSelectedRoleId(v)}
+              items={roles.filter((r) => r.active && !viendoRoles.some((ur) => ur.idRole === r.id)).map((r) => ({ value: r.id, label: r.name }))}
+            >
               <SelectTrigger><SelectValue placeholder="Seleccionar rol" /></SelectTrigger>
               <SelectContent>
                 {roles.filter((r) => r.active && !viendoRoles.some((ur) => ur.idRole === r.id)).map((r) => (
