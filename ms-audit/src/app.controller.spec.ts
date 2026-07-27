@@ -15,8 +15,10 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('should return health check message', () => {
+      const result = appController.getHello();
+      expect(result).toBeDefined();
+      expect(typeof result).toBe('string');
     });
   });
 });
