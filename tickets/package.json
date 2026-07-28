@@ -30,7 +30,6 @@
     "@nestjs/platform-express": "^11.0.1",
     "@nestjs/swagger": "^11.4.5",
     "@nestjs/typeorm": "^11.0.3",
-    "@unrs/resolver-binding-win32-x64-msvc": "^1.12.2",
     "amqplib": "^0.10.9",
     "axios": "^1.18.1",
     "class-transformer": "^0.5.1",

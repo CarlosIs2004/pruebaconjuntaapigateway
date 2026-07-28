@@ -15,19 +15,19 @@ Internet → Ingress (NGINX) → Kong Gateway → Microservicios → PostgreSQL
 
 ### Microservicios desplegados
 
-| Servicio    | Puerto | Tecnología  |
-|-------------|--------|-------------|
-| usuarios    | 3001   | Node.js     |
-| vehiculos   | 3000   | Node.js     |
-| zonas       | 8080   | Spring Boot |
-| reservas    | 3002   | Node.js     |
-| tickets     | 3004   | Node.js     |
-| docs        | 3003   | Node.js     |
-| audit       | 3005   | Node.js     |
-| kong        | 8000   | API Gateway |
-| postgres    | 5432   | PostgreSQL  |
-| rabbitmq    | 5672   | RabbitMQ    |
-| frontend    | 5173   | React/Nginx |
+| Servicio  | Puerto | Tecnología  |
+| --------- | ------ | ----------- |
+| usuarios  | 3001   | Node.js     |
+| vehiculos | 3000   | Node.js     |
+| zonas     | 8080   | Spring Boot |
+| reservas  | 3002   | Node.js     |
+| tickets   | 3004   | Node.js     |
+| docs      | 3003   | Node.js     |
+| audit     | 3005   | Node.js     |
+| kong      | 8000   | API Gateway |
+| postgres  | 5432   | PostgreSQL  |
+| rabbitmq  | 5672   | RabbitMQ    |
+| frontend  | 5173   | React/Nginx |
 
 ---
 
@@ -960,6 +960,7 @@ minikube image load parqueadero/frontend:v2
 ## Paso 8 — Aplicar los manifiestos
 
 ```bash
+
 kubectl apply -f k8s/1namespace.yml
 kubectl apply -f k8s/2secret.yml
 kubectl apply -f k8s/3postgres.yml
@@ -1042,8 +1043,8 @@ kubectl port-forward -n parqueadero-ns svc/frontend-svc 8080:5173
 
 **Paso 5 — Abrir el navegador:**
 
-- Frontend → http://localhost:8080
-- API Gateway → http://localhost:8000 (requiere otro port-forward)
+- Frontend → <http://localhost:8080>
+- API Gateway → <http://localhost:8000> (requiere otro port-forward)
 
 ### Port-forward para el API
 
@@ -1053,15 +1054,15 @@ kubectl port-forward -n parqueadero-ns svc/kong-svc 8000:8000
 
 Endpoints disponibles:
 
-| Ruta | Servicio |
-|------|----------|
-| http://localhost:8000/api/usuarios | Usuarios |
-| http://localhost:8000/api/vehiculos | Vehículos |
-| http://localhost:8000/api/zonas | Zonas |
-| http://localhost:8000/api/espacios | Espacios |
-| http://localhost:8000/api/reservas | Reservas (asignaciones) |
-| http://localhost:8000/api/tickets | Tickets |
-| http://localhost:8000/api/audit | Auditoría |
+| Ruta                                  | Servicio                |
+| ------------------------------------- | ----------------------- |
+| <http://localhost:8000/api/usuarios>  | Usuarios                |
+| <http://localhost:8000/api/vehiculos> | Vehículos               |
+| <http://localhost:8000/api/zonas>     | Zonas                   |
+| <http://localhost:8000/api/espacios>  | Espacios                |
+| <http://localhost:8000/api/reservas>  | Reservas (asignaciones) |
+| <http://localhost:8000/api/tickets>   | Tickets                 |
+| <http://localhost:8000/api/audit>     | Auditoría               |
 
 ---
 
@@ -1094,15 +1095,15 @@ minikube delete --all
 
 ## Conceptos aprendidos
 
-| Concepto | Descripción |
-|----------|-------------|
-| **Namespace** | Espacio lógico para aislar recursos |
-| **Secret** | Almacena credenciales de forma segura (base64) |
-| **PersistentVolumeClaim** | Volumen persistente para que los datos no se pierdan |
-| **Deployment** | Gestiona la creación y actualización de Pods |
-| **Service (ClusterIP)** | Expone un Pod internamente dentro del clúster |
-| **ConfigMap** | Almacena archivos de configuración dentro del clúster |
-| **Ingress** | Punto de entrada HTTP único con enrutamiento por dominio |
-| **imagePullPolicy: Never** | Usa imagen local sin buscar en Docker Hub |
-| **minikube image load** | Copia imagen de Docker Desktop a Minikube |
-| **port-forward** | Acceso temporal a un servicio desde tu máquina local |
+| Concepto                   | Descripción                                              |
+| -------------------------- | -------------------------------------------------------- |
+| **Namespace**              | Espacio lógico para aislar recursos                      |
+| **Secret**                 | Almacena credenciales de forma segura (base64)           |
+| **PersistentVolumeClaim**  | Volumen persistente para que los datos no se pierdan     |
+| **Deployment**             | Gestiona la creación y actualización de Pods             |
+| **Service (ClusterIP)**    | Expone un Pod internamente dentro del clúster            |
+| **ConfigMap**              | Almacena archivos de configuración dentro del clúster    |
+| **Ingress**                | Punto de entrada HTTP único con enrutamiento por dominio |
+| **imagePullPolicy: Never** | Usa imagen local sin buscar en Docker Hub                |
+| **minikube image load**    | Copia imagen de Docker Desktop a Minikube                |
+| **port-forward**           | Acceso temporal a un servicio desde tu máquina local     |
